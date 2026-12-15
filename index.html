@@ -1,0 +1,2878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Garfield: Sanctuary of Lasagna — Isometric Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-dark: #0c070a;
+      --panel-bg: rgba(20, 11, 16, 0.92);
+      --gold: #e6b85c;
+      --gold-dim: #9a6c2a;
+      --crimson: #b91c1c;
+      --mana: #2563eb;
+      --orange: #f97316;
+      --text-main: #f8efe6;
+      --text-muted: #b9a499;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    .gothic {
+      font-family: 'Cinzel', Georgia, serif;
+      letter-spacing: 0.04em;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* ==================== TOP HUD ==================== */
+    #top-hud {
+      position: fixed;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .gothic-panel {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--gold-dim);
+      border-radius: 12px;
+      padding: 8px 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65), inset 0 0 12px rgba(230, 184, 92, 0.08);
+      pointer-events: auto;
+    }
+
+    #zone-title {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--gold);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+    }
+
+    #zone-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    #sprite-status {
+      font-size: 0.72rem;
+      color: #fde68a;
+      margin-top: 4px;
+      font-weight: 600;
+    }
+
+    #top-right-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    #top-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .hud-btn {
+      background: linear-gradient(180deg, #321d26, #190d12);
+      color: var(--text-main);
+      border: 1.5px solid var(--gold-dim);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+      transition: transform 0.1s ease, border-color 0.15s ease, filter 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      border-color: var(--gold);
+      filter: brightness(1.15);
+      transform: translateY(-1px);
+    }
+
+    .hud-btn:active {
+      transform: translateY(1px);
+    }
+
+    .hud-btn.accent {
+      background: linear-gradient(180deg, #6e3514, #3d1807);
+      border-color: var(--gold);
+      color: #ffedd5;
+    }
+
+    #boss-bar-wrap {
+      display: none;
+      width: min(380px, 60vw);
+      background: var(--panel-bg);
+      border: 1.5px solid #dc2626;
+      border-radius: 10px;
+      padding: 6px 10px;
+      box-shadow: 0 0 20px rgba(220, 38, 38, 0.35);
+      pointer-events: auto;
+    }
+
+    #boss-bar-wrap.active {
+      display: block;
+    }
+
+    #boss-name {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #fca5a5;
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    #boss-hp-track {
+      width: 100%;
+      height: 10px;
+      background: #23090c;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid #7f1d1d;
+    }
+
+    #boss-hp-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #991b1b, #ef4444, #f97316);
+      transition: width 0.12s ease;
+    }
+
+    /* ==================== TOASTS ==================== */
+    #toast-container {
+      position: fixed;
+      top: 90px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    .toast {
+      background: rgba(15, 8, 12, 0.94);
+      border: 1.5px solid var(--gold);
+      border-radius: 10px;
+      padding: 6px 14px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.7);
+      animation: toastIn 0.2s ease;
+    }
+
+    .rarity-common { color: #e5e7eb; border-color: #9ca3af; }
+    .rarity-magic { color: #60a5fa; border-color: #3b82f6; }
+    .rarity-rare { color: #fde047; border-color: #eab308; }
+    .rarity-legendary { color: #fb923c; border-color: #f97316; }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-8px) scale(0.95); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* ==================== BOTTOM DIABLO HUD ==================== */
+    #bottom-hud {
+      position: fixed;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 20;
+      max-width: 98vw;
+    }
+
+    .globe-wrap {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      background: #14090d;
+      border: 3px solid var(--gold);
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.85), inset 0 0 18px rgba(0, 0, 0, 0.85);
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+      pointer-events: auto;
+    }
+
+    .globe-fill {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 100%;
+      transition: height 0.18s ease;
+    }
+
+    #hp-fill {
+      background: radial-gradient(circle at 35% 30%, #f87171, #b91c1c 55%, #450a0a);
+    }
+
+    #mp-fill {
+      background: radial-gradient(circle at 35% 30%, #60a5fa, #1d4ed8 55%, #172554);
+    }
+
+    .globe-gloss {
+      position: absolute;
+      inset: 5px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.35), transparent 48%);
+      pointer-events: none;
+    }
+
+    .globe-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-shadow: 0 2px 4px #000;
+      z-index: 2;
+    }
+
+    .globe-sub {
+      font-size: 0.62rem;
+      opacity: 0.85;
+      font-weight: 600;
+    }
+
+    #center-bar {
+      background: var(--panel-bg);
+      border: 2px solid var(--gold-dim);
+      border-radius: 14px;
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.8);
+      pointer-events: auto;
+    }
+
+    #skills-strip {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .skill-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #351d27, #170a10);
+      border: 2px solid var(--gold-dim);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.35rem;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.1s ease, border-color 0.15s ease;
+    }
+
+    .skill-btn:hover {
+      border-color: var(--gold);
+      transform: translateY(-2px);
+    }
+
+    .skill-btn:active {
+      transform: scale(0.95);
+    }
+
+    .skill-key {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 0.6rem;
+      font-weight: 800;
+      color: var(--gold);
+      text-shadow: 0 1px 2px #000;
+    }
+
+    .skill-badge {
+      position: absolute;
+      bottom: 2px;
+      right: 4px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 1px 3px #000;
+    }
+
+    .skill-cd {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      color: #fde047;
+      font-size: 0.78rem;
+      font-weight: 800;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #xp-track {
+      width: 100%;
+      height: 7px;
+      background: #1d1218;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid #4a303a;
+    }
+
+    #xp-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ca8a04, #facc15, #fef08a);
+      transition: width 0.2s ease;
+    }
+
+    #stats-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.72rem;
+      color: #e5d5cb;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    /* ==================== OVERLAYS (TITLE / VICTORY / GAMEOVER) ==================== */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(32, 12, 18, 0.88), rgba(8, 4, 6, 0.96));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 50;
+      overflow-y: auto;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(640px, 96vw);
+      background: linear-gradient(180deg, rgba(32, 16, 23, 0.97), rgba(14, 7, 10, 0.98));
+      border: 2px solid var(--gold);
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.9), 0 0 30px rgba(249, 115, 22, 0.16);
+      text-align: center;
+    }
+
+    .title-h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 3.5vw, 2.05rem);
+      font-weight: 900;
+      color: var(--gold);
+      text-shadow: 0 4px 16px rgba(249, 115, 22, 0.55);
+    }
+
+    .title-sub {
+      margin: 4px 0 10px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    /* ==================== TITLE SPRITE DROPZONES ==================== */
+    .sprite-loader-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+      margin: 10px 0 10px;
+    }
+
+    .sprite-dropzone {
+      background: linear-gradient(180deg, rgba(42, 24, 31, 0.92), rgba(18, 10, 14, 0.96));
+      border: 2px dashed #b88337;
+      border-radius: 11px;
+      padding: 8px 8px 7px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+    }
+
+    .sprite-dropzone:hover,
+    .sprite-dropzone.drag-over {
+      border-color: #fde047;
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.3);
+      transform: translateY(-1px);
+    }
+
+    .sprite-drop-title {
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--gold);
+    }
+
+    .sprite-preview-canvas {
+      width: 60px;
+      height: 60px;
+      background: radial-gradient(circle at center, rgba(255, 207, 86, 0.12), rgba(0, 0, 0, 0.45));
+      border: 1.5px solid rgba(184, 131, 55, 0.55);
+      border-radius: 8px;
+      display: block;
+    }
+
+    .sprite-drop-badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #d6c5bc;
+    }
+
+    .sprite-drop-badge.loaded {
+      background: rgba(34, 197, 94, 0.2);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.45);
+    }
+
+    .sprite-loader-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .clear-cache-btn {
+      background: rgba(127, 29, 29, 0.45);
+      color: #fecaca;
+      border: 1px solid #991b1b;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .clear-cache-btn:hover {
+      background: rgba(153, 27, 27, 0.7);
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 14px;
+      text-align: left;
+    }
+
+    .ctrl-box {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(184, 131, 55, 0.3);
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 0.72rem;
+      color: #e2d5ce;
+    }
+
+    .ctrl-box span {
+      color: #fde047;
+      font-weight: 800;
+    }
+
+    .primary-cta {
+      background: linear-gradient(180deg, #ea580c, #9a3412);
+      color: #fff7ed;
+      border: 2px solid #fde047;
+      border-radius: 12px;
+      padding: 12px 26px;
+      font-size: 1rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(234, 88, 12, 0.45);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.12);
+      transform: translateY(-2px);
+    }
+
+    /* ==================== EVENT MODELING MODAL (3-ROW) ==================== */
+    #em-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 4, 8, 0.92);
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    #em-modal.hidden {
+      display: none;
+    }
+
+    #em-card {
+      width: min(1160px, 98vw);
+      max-height: 92vh;
+      background: #140c11;
+      border: 2px solid var(--gold);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    #em-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    #em-board-scroll {
+      overflow-x: auto;
+      padding-bottom: 8px;
+      border: 1px solid rgba(230, 184, 92, 0.25);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      padding: 14px;
+    }
+
+    .em-row-label {
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+
+    .em-wireframes {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 14px;
+      min-width: max-content;
+    }
+
+    .wf-box {
+      width: 170px;
+      background: #1f1720;
+      border: 1.5px solid #94a3b8;
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 0.72rem;
+      color: #e2e8f0;
+    }
+
+    .wf-title {
+      font-weight: 800;
+      color: #f8fafc;
+      border-bottom: 1px solid #475569;
+      padding-bottom: 4px;
+      margin-bottom: 5px;
+    }
+
+    /* Strictly single horizontal swimlane: Blue Commands & Green Read Models interleaved */
+    .em-swimlane {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      min-width: max-content;
+    }
+
+    /* Continuous horizontal timeline of Orange Events */
+    .em-timeline {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 6px;
+      min-width: max-content;
+    }
+
+    .sticky {
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 0.73rem;
+      font-weight: 800;
+      color: #0f172a;
+      min-width: 118px;
+      text-align: center;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .sticky.cmd {
+      background: #60a5fa;
+      border: 1.5px solid #2563eb;
+    }
+
+    .sticky.rm {
+      background: #4ade80;
+      border: 1.5px solid #16a34a;
+    }
+
+    .sticky.evt {
+      background: #fb923c;
+      border: 1.5px solid #ea580c;
+    }
+
+    .sticky-count {
+      display: inline-block;
+      margin-left: 5px;
+      background: rgba(0, 0, 0, 0.25);
+      color: #fff;
+      padding: 1px 5px;
+      border-radius: 999px;
+      font-size: 0.66rem;
+    }
+
+    .evt-arrow {
+      color: #fb923c;
+      font-weight: 900;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    #em-log {
+      background: #0a0608;
+      border: 1px solid #3f2832;
+      border-radius: 10px;
+      padding: 10px;
+      height: 150px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.74rem;
+      color: #cbd5e1;
+      text-align: left;
+    }
+
+    .log-entry {
+      padding: 3px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    @media (max-width: 680px) {
+      .controls-grid { grid-template-columns: 1fr; }
+      .globe-wrap { width: 62px; height: 62px; }
+      .skill-btn { width: 42px; height: 42px; font-size: 1.15rem; }
+      #zone-sub { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- TOP HUD -->
+  <div id="top-hud">
+    <div class="gothic-panel">
+      <div id="zone-title" class="gothic">THE MONDAY CATACOMBS</div>
+      <div id="zone-sub">WASD / Click: Move • Space: Jump / Stomp • J / Click: Claw Swipe • K / R-Click: Lasagna Slam • Shift: Coffee Dash • Q: Potion • E: Event Model</div>
+      <div id="sprite-status">Sprites: Walk ⏳ • Jump ⏳ • Swipe ⏳ • Slam ⏳</div>
+    </div>
+
+    <div id="top-right-col">
+      <div id="top-buttons">
+        <label class="hud-btn" title="Load 8x8 Garfield Walk/Idle sprite sheet">
+          🐾 Walk
+          <input id="walk-sprite-input" type="file" accept="image/*" style="display:none;" />
+        </label>
+        <label class="hud-btn" title="Load 8x8 Garfield Jump sprite sheet">
+          🦘 Jump
+          <input id="jump-sprite-input" type="file" accept="image/*" style="display:none;" />
+        </label>
+        <label class="hud-btn" title="Load 8x8 Garfield Claw Swipe sprite sheet">
+          ⚔️ Swipe
+          <input id="swipe-sprite-input" type="file" accept="image/*" style="display:none;" />
+        </label>
+        <label class="hud-btn" title="Load 8x8 Garfield Lasagna Slam sprite sheet">
+          🍝 Slam
+          <input id="slam-sprite-input" type="file" accept="image/*" style="display:none;" />
+        </label>
+        <button id="em-btn" class="hud-btn accent" type="button" title="Toggle Live Event Modeling Diagram (E)">📐 Event Model (<span id="em-btn-count">0</span>)</button>
+        <button id="mute-btn" class="hud-btn" type="button" title="Toggle Sound Effects">🔊 SFX</button>
+      </div>
+
+      <div id="boss-bar-wrap">
+        <div id="boss-name" class="gothic">
+          <span>💀 LORD MONDAY, BANE OF NAPS</span>
+          <span id="boss-hp-text">500 / 500</span>
+        </div>
+        <div id="boss-hp-track">
+          <div id="boss-hp-fill"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOASTS -->
+  <div id="toast-container"></div>
+
+  <!-- BOTTOM DIABLO HUD -->
+  <div id="bottom-hud">
+    <div class="globe-wrap" title="Health (Lasagna Vitality)">
+      <div id="hp-fill" class="globe-fill"></div>
+      <div class="globe-gloss"></div>
+      <div class="globe-label">
+        <span id="hp-text">100/100</span>
+        <span class="globe-sub">HP</span>
+      </div>
+    </div>
+
+    <div id="center-bar">
+      <div id="skills-strip">
+        <div id="btn-claw" class="skill-btn" title="Claw Swipe (J / Left-Click)">
+          <span class="skill-key">J</span>⚔️
+          <div id="cd-claw" class="skill-cd"></div>
+        </div>
+        <div id="btn-nova" class="skill-btn" title="Lasagna Slam AoE (K / Right-Click) - 25 MP">
+          <span class="skill-key">K</span>🍝
+          <div id="cd-nova" class="skill-cd"></div>
+        </div>
+        <div id="btn-jump" class="skill-btn" title="Jump / Double-Jump / Stomp (Space)">
+          <span class="skill-key">⎵</span>🦘
+        </div>
+        <div id="btn-dash" class="skill-btn" title="Coffee Dash (Shift / L) - 15 MP">
+          <span class="skill-key">⇧</span>☕
+          <div id="cd-dash" class="skill-cd"></div>
+        </div>
+        <div id="btn-potion" class="skill-btn" title="Drink Espresso Potion (Q / 1)">
+          <span class="skill-key">Q</span>🧪
+          <span id="potion-text" class="skill-badge">3</span>
+        </div>
+      </div>
+      <div id="xp-track"><div id="xp-fill"></div></div>
+      <div id="stats-row">
+        <span id="lvl-text">LVL 1</span>
+        <span id="atk-text">ATK 22</span>
+        <span id="lasagna-text">🍝 0</span>
+        <span id="combo-text">STOMP x0</span>
+      </div>
+    </div>
+
+    <div class="globe-wrap" title="Nap Mana">
+      <div id="mp-fill" class="globe-fill"></div>
+      <div class="globe-gloss"></div>
+      <div class="globe-label">
+        <span id="mp-text">100/100</span>
+        <span class="globe-sub">NAP MP</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="title-overlay" class="overlay">
+    <div class="modal-card">
+      <h1 class="title-h1 gothic">GARFIELD: SANCTUARY OF LASAGNA</h1>
+      <div class="title-sub">Isometric Diablo ARPG × Super Mario Platforming • 4×8×8 Sprite Engine</div>
+
+      <div class="sprite-loader-grid">
+        <div id="drop-walk" class="sprite-dropzone" title="Click or drop 8×8 Walk/Idle sprite sheet">
+          <div class="sprite-drop-title gothic">🐾 Walk / Idle (8×8)</div>
+          <canvas id="preview-walk-canvas" class="sprite-preview-canvas" width="60" height="60"></canvas>
+          <div id="badge-walk" class="sprite-drop-badge">Fallback</div>
+        </div>
+        <div id="drop-jump" class="sprite-dropzone" title="Click or drop 8×8 Jump sprite sheet">
+          <div class="sprite-drop-title gothic">🦘 Jump (8×8)</div>
+          <canvas id="preview-jump-canvas" class="sprite-preview-canvas" width="60" height="60"></canvas>
+          <div id="badge-jump" class="sprite-drop-badge">Fallback</div>
+        </div>
+        <div id="drop-swipe" class="sprite-dropzone" title="Click or drop 8×8 Claw Swipe sprite sheet">
+          <div class="sprite-drop-title gothic">⚔️ Claw Swipe (8×8)</div>
+          <canvas id="preview-swipe-canvas" class="sprite-preview-canvas" width="60" height="60"></canvas>
+          <div id="badge-swipe" class="sprite-drop-badge">Fallback</div>
+        </div>
+        <div id="drop-slam" class="sprite-dropzone" title="Click or drop 8×8 Lasagna Slam sprite sheet">
+          <div class="sprite-drop-title gothic">🍝 Lasagna Slam (8×8)</div>
+          <canvas id="preview-slam-canvas" class="sprite-preview-canvas" width="60" height="60"></canvas>
+          <div id="badge-slam" class="sprite-drop-badge">Fallback</div>
+        </div>
+      </div>
+
+      <div class="sprite-loader-footer">
+        <span>Tip: Drop all 4 JPEGs anywhere on this screen to auto-assign &amp; cache in IndexedDB.</span>
+        <button id="clear-cache-btn" class="clear-cache-btn" type="button">🗑️ Clear Cached Sprites</button>
+      </div>
+
+      <div class="controls-grid">
+        <div class="ctrl-box"><span>WASD / Arrows / Click</span> — 8-Dir Isometric Move</div>
+        <div class="ctrl-box"><span>Space</span> — Jump, Double-Jump &amp; Head-Stomp</div>
+        <div class="ctrl-box"><span>J / Left-Click</span> — Claw Swipe Melee</div>
+        <div class="ctrl-box"><span>K / Right-Click</span> — Lasagna Slam (AoE Splat)</div>
+        <div class="ctrl-box"><span>Shift / L</span> — Coffee Dash (Afterimages)</div>
+        <div class="ctrl-box"><span>Q / 1</span> — Espresso Potion • <span>E</span> Event Model</div>
+      </div>
+
+      <button id="start-btn" class="primary-cta gothic" type="button">ENTER THE CATACOMBS</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER OVERLAY -->
+  <div id="gameover-overlay" class="overlay hidden">
+    <div class="modal-card">
+      <h1 class="title-h1 gothic" style="color:#f87171;">MONDAY CLAIMED YOUR NAP</h1>
+      <p id="gameover-stats" class="title-sub" style="margin:12px 0 18px; color:#f3e8e2;"></p>
+      <button id="retry-btn" class="primary-cta gothic" type="button">RISE AGAIN FOR LASAGNA</button>
+    </div>
+  </div>
+
+  <!-- VICTORY OVERLAY -->
+  <div id="victory-overlay" class="overlay hidden">
+    <div class="modal-card">
+      <h1 class="title-h1 gothic" style="color:#fde047;">LORD MONDAY VANQUISHED!</h1>
+      <p id="victory-stats" class="title-sub" style="margin:12px 0 18px; color:#fef9c3;"></p>
+      <button id="play-again-btn" class="primary-cta gothic" type="button">NEW SANCTUARY RUN</button>
+    </div>
+  </div>
+
+  <!-- LIVE 3-ROW EVENT MODELING DIAGRAM MODAL -->
+  <div id="em-modal" class="hidden">
+    <div id="em-card">
+      <div id="em-header">
+        <div>
+          <div class="gothic" style="font-size:1.1rem; font-weight:800; color:var(--gold);">📐 LIVE EVENT MODELING DIAGRAM</div>
+          <div style="font-size:0.75rem; color:var(--text-muted);">Top: UI Wireframes • Middle: Interleaved Blue Commands &amp; Green Read Models • Bottom: Orange Event Timeline</div>
+        </div>
+        <button id="em-close-btn" class="hud-btn accent" type="button">✕ Close (E)</button>
+      </div>
+
+      <div id="em-board-scroll">
+        <div class="em-row-label">Row 1 — UI Wireframes (Screens)</div>
+        <div class="em-wireframes">
+          <div class="wf-box"><div class="wf-title">Title &amp; Sprite Loader</div>4×8×8 Dropzones + Enter CTA</div>
+          <div class="wf-box"><div class="wf-title">Isometric Dungeon</div>Garfield Jump, Stomp &amp; ? Blocks</div>
+          <div class="wf-box"><div class="wf-title">Combat &amp; Skills HUD</div>Claw Swipe, Lasagna Slam, Globes</div>
+          <div class="wf-box"><div class="wf-title">Loot &amp; Potions</div>Rarity Beams, Espresso &amp; Level Up</div>
+          <div class="wf-box"><div class="wf-title">Throne of Monday</div>Boss HP Bar &amp; Victory Screen</div>
+        </div>
+
+        <div class="em-row-label">Row 2 — Commands (Blue) &amp; Read Models (Green) Swimlane</div>
+        <div class="em-swimlane">
+          <div class="sticky cmd">StartRun<span class="sticky-count" id="cnt-cmd-StartRun">0</span></div>
+          <div class="sticky rm">SessionView</div>
+          <div class="sticky cmd">JumpAndStomp<span class="sticky-count" id="cnt-cmd-JumpAndStomp">0</span></div>
+          <div class="sticky cmd">SmashBlock<span class="sticky-count" id="cnt-cmd-SmashBlock">0</span></div>
+          <div class="sticky cmd">ClawSwipe<span class="sticky-count" id="cnt-cmd-ClawSwipe">0</span></div>
+          <div class="sticky cmd">CastLasagnaSlam<span class="sticky-count" id="cnt-cmd-CastLasagnaSlam">0</span></div>
+          <div class="sticky rm">DungeonHUDView</div>
+          <div class="sticky cmd">CollectLoot<span class="sticky-count" id="cnt-cmd-CollectLoot">0</span></div>
+          <div class="sticky cmd">DrinkPotion<span class="sticky-count" id="cnt-cmd-DrinkPotion">0</span></div>
+          <div class="sticky rm">InventoryView</div>
+          <div class="sticky cmd">LevelUp<span class="sticky-count" id="cnt-cmd-LevelUp">0</span></div>
+          <div class="sticky rm">BossArenaView</div>
+          <div class="sticky cmd">DefeatMondayBoss<span class="sticky-count" id="cnt-cmd-DefeatMondayBoss">0</span></div>
+          <div class="sticky rm">VictoryView</div>
+        </div>
+
+        <div class="em-row-label">Row 3 — Chronological Domain Events Timeline (Orange)</div>
+        <div class="em-timeline">
+          <div class="sticky evt">RunStarted<span class="sticky-count" id="cnt-evt-RunStarted">0</span></div>
+          <span class="evt-arrow">→</span>
+          <div class="sticky evt">EnemyStomped<span class="sticky-count" id="cnt-evt-EnemyStomped">0</span></div>
+          <span class="evt-arrow">→</span>
+          <div class="sticky evt">BlockSmashed<span class="sticky-count" id="cnt-evt-BlockSmashed">0</span></div>
+          <span class="evt-arrow">→</span>
+          <div class="sticky evt">ClawSwiped<span class="sticky-count" id="cnt-evt-ClawSwiped">0</span></div>
+          <span class="evt-arrow">→</span>
+          <div class="sticky evt">LasagnaSlamCast<span class="sticky-count" id="cnt-evt-LasagnaSlamCast">0</span></div>
+          <span class="evt-arrow">→</span>
+          <div class="sticky evt">LootCollected<span class="sticky-count" id="cnt-evt-LootCollected">0</span></div>
+          <span class="evt-arrow">→</span>
+          <div class="sticky evt">PotionConsumed<span class="sticky-count" id="cnt-evt-PotionConsumed">0</span></div>
+          <span class="evt-arrow">→</span>
+          <div class="sticky evt">LevelGained<span class="sticky-count" id="cnt-evt-LevelGained">0</span></div>
+          <span class="evt-arrow">→</span>
+          <div class="sticky evt">MondayBossDefeated<span class="sticky-count" id="cnt-evt-MondayBossDefeated">0</span></div>
+        </div>
+      </div>
+
+      <div id="em-log">No events recorded yet. Enter the Catacombs to start the EventStore stream!</div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. GARFIELD 8x8 SPRITE SHEET LOADERS (4 SHEETS) + INDEXEDDB + FLOOD-FILL
+       ========================================================================= */
+    const WALK_SPRITE_URL = 'sprites/garfield-walk.jpg';
+    const JUMP_SPRITE_URL = 'sprites/garfield-jump.jpg';
+    const SWIPE_SPRITE_URL = 'sprites/garfield-swipe.jpg';
+    const SLAM_SPRITE_URL = 'sprites/garfield-slam.jpg';
+
+    const walkSprite = { ready: false, status: '⏳', source: 'none', canvas: null, cellW: 0, cellH: 0 };
+    const jumpSprite = { ready: false, status: '⏳', source: 'none', canvas: null, cellW: 0, cellH: 0 };
+    const swipeSprite = { ready: false, status: '⏳', source: 'none', canvas: null, cellW: 0, cellH: 0 };
+    const slamSprite = { ready: false, status: '⏳', source: 'none', canvas: null, cellW: 0, cellH: 0 };
+
+    const SPRITE_MAP = {
+      walk: walkSprite,
+      jump: jumpSprite,
+      swipe: swipeSprite,
+      slam: slamSprite
+    };
+
+    const SpriteCache = {
+      dbName: 'GarfieldSanctuaryDB',
+      storeName: 'sprites',
+      open() {
+        return new Promise((resolve) => {
+          try {
+            if (!window.indexedDB) { resolve(null); return; }
+            const req = indexedDB.open(this.dbName, 1);
+            req.onupgradeneeded = (e) => {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains(this.storeName)) {
+                db.createObjectStore(this.storeName);
+              }
+            };
+            req.onsuccess = (e) => resolve(e.target.result);
+            req.onerror = () => resolve(null);
+          } catch (_) {
+            resolve(null);
+          }
+        });
+      },
+      async get(key) {
+        const db = await this.open();
+        if (!db) return null;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(this.storeName, 'readonly');
+            const req = tx.objectStore(this.storeName).get(key);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          } catch (_) {
+            resolve(null);
+          }
+        });
+      },
+      async set(key, blob) {
+        const db = await this.open();
+        if (!db) return false;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(this.storeName, 'readwrite');
+            tx.objectStore(this.storeName).put(blob, key);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (_) {
+            resolve(false);
+          }
+        });
+      },
+      async clear() {
+        const db = await this.open();
+        if (!db) return;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(this.storeName, 'readwrite');
+            tx.objectStore(this.storeName).clear();
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+          } catch (_) {
+            resolve();
+          }
+        });
+      }
+    };
+
+    function updateSpriteStatusUI() {
+      const el = document.getElementById('sprite-status');
+      if (el) {
+        el.textContent = `Sprites: Walk ${walkSprite.status} • Jump ${jumpSprite.status} • Swipe ${swipeSprite.status} • Slam ${slamSprite.status}`;
+      }
+      const updateBadge = (id, st) => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        if (st.ready && st.source === 'idb') {
+          b.textContent = 'Cached ✅';
+          b.classList.add('loaded');
+        } else if (st.ready) {
+          b.textContent = 'Loaded ✅';
+          b.classList.add('loaded');
+        } else {
+          b.textContent = 'Fallback';
+          b.classList.remove('loaded');
+        }
+      };
+      updateBadge('badge-walk', walkSprite);
+      updateBadge('badge-jump', jumpSprite);
+      updateBadge('badge-swipe', swipeSprite);
+      updateBadge('badge-slam', slamSprite);
+    }
+
+    /**
+     * Processes an 8x8 sprite sheet onto an offscreen canvas and runs a
+     * per-cell BFS border flood-fill from all 4 edges of each of the 64 cells
+     * (comparing against each cell's corner background color with RGB tolerance ~42
+     * + soft 1px alpha feathering) to preserve Garfield's white eyes and crisp outlines.
+     */
+    function processSpriteSheet(img, targetState) {
+      try {
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+        if (!w || !h) {
+          targetState.ready = false;
+          targetState.status = '🎨';
+          updateSpriteStatusUI();
+          return;
+        }
+
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        const octx = off.getContext('2d', { willReadFrequently: true });
+        octx.drawImage(img, 0, 0);
+
+        let imgData;
+        try {
+          imgData = octx.getImageData(0, 0, w, h);
+        } catch (corsErr) {
+          targetState.canvas = off;
+          targetState.cellW = w / 8;
+          targetState.cellH = h / 8;
+          targetState.ready = true;
+          targetState.status = '✅';
+          updateSpriteStatusUI();
+          return;
+        }
+
+        const data = imgData.data;
+        const tol = 42;
+        const cellW = Math.floor(w / 8);
+        const cellH = Math.floor(h / 8);
+
+        const visited = new Uint8Array(w * h);
+        const removed = new Uint8Array(w * h);
+        const queue = new Int32Array(w * h);
+
+        for (let row = 0; row < 8; row++) {
+          for (let col = 0; col < 8; col++) {
+            const x0 = col * cellW;
+            const y0 = row * cellH;
+            const x1 = (col === 7 ? w : x0 + cellW) - 1;
+            const y1 = (row === 7 ? h : y0 + cellH) - 1;
+
+            const cornerIdx = (y0 * w + x0) * 4;
+            const bgR = data[cornerIdx];
+            const bgG = data[cornerIdx + 1];
+            const bgB = data[cornerIdx + 2];
+
+            const isBg = (idx) => {
+              const dr = Math.abs(data[idx] - bgR);
+              const dg = Math.abs(data[idx + 1] - bgG);
+              const db = Math.abs(data[idx + 2] - bgB);
+              return dr <= tol && dg <= tol && db <= tol;
+            };
+
+            let head = 0;
+            let tail = 0;
+            const pushIfBg = (x, y) => {
+              const p = y * w + x;
+              if (visited[p]) return;
+              visited[p] = 1;
+              if (isBg(p * 4)) {
+                queue[tail++] = p;
+                removed[p] = 1;
+                data[p * 4 + 3] = 0;
+              }
+            };
+
+            for (let x = x0; x <= x1; x++) {
+              pushIfBg(x, y0);
+              pushIfBg(x, y1);
+            }
+            for (let y = y0; y <= y1; y++) {
+              pushIfBg(x0, y);
+              pushIfBg(x1, y);
+            }
+
+            while (head < tail) {
+              const p = queue[head++];
+              const x = p % w;
+              const y = (p - x) / w;
+              if (x > x0) pushIfBg(x - 1, y);
+              if (x < x1) pushIfBg(x + 1, y);
+              if (y > y0) pushIfBg(x, y - 1);
+              if (y < y1) pushIfBg(x, y + 1);
+            }
+          }
+        }
+
+        const refR = data[0];
+        const refG = data[1];
+        const refB = data[2];
+        for (let y = 1; y < h - 1; y++) {
+          for (let x = 1; x < w - 1; x++) {
+            const p = y * w + x;
+            if (removed[p]) continue;
+            if (removed[p - 1] || removed[p + 1] || removed[p - w] || removed[p + w]) {
+              const idx = p * 4;
+              const dist = Math.abs(data[idx] - refR) + Math.abs(data[idx + 1] - refG) + Math.abs(data[idx + 2] - refB);
+              if (dist < tol * 4.2) {
+                data[idx + 3] = Math.round(data[idx + 3] * 0.45);
+              }
+            }
+          }
+        }
+
+        octx.putImageData(imgData, 0, 0);
+        targetState.canvas = off;
+        targetState.cellW = w / 8;
+        targetState.cellH = h / 8;
+        targetState.ready = true;
+        targetState.status = '✅';
+        updateSpriteStatusUI();
+      } catch (err) {
+        targetState.ready = false;
+        targetState.status = '🎨';
+        updateSpriteStatusUI();
+      }
+    }
+
+    function loadSpriteFromSrc(src, targetState, sourceType, revokeAfter) {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        targetState.source = sourceType;
+        processSpriteSheet(img, targetState);
+        if (revokeAfter) {
+          try { URL.revokeObjectURL(src); } catch (_) {}
+        }
+      };
+      img.onerror = () => {
+        targetState.ready = false;
+        targetState.status = '🎨';
+        targetState.source = 'none';
+        updateSpriteStatusUI();
+        if (revokeAfter) {
+          try { URL.revokeObjectURL(src); } catch (_) {}
+        }
+      };
+      img.src = src;
+    }
+
+    async function handleSpriteFile(file, kind) {
+      if (!file || !SPRITE_MAP[kind]) return;
+      const target = SPRITE_MAP[kind];
+      const saved = await SpriteCache.set(kind, file);
+      const objUrl = URL.createObjectURL(file);
+      loadSpriteFromSrc(objUrl, target, saved ? 'idb' : 'file', true);
+      const labels = { walk: '🐾 Walk', jump: '🦘 Jump', swipe: '⚔️ Claw Swipe', slam: '🍝 Lasagna Slam' };
+      showToast(`${labels[kind]} Sheet ${saved ? 'Loaded & Cached!' : 'Loaded!'}`, 'rarity-magic');
+    }
+
+    function assignDroppedFiles(fileList, forcedKind = null) {
+      const files = Array.from(fileList || []).filter(
+        f => f.type.startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(f.name)
+      );
+      if (!files.length) return;
+      if (forcedKind && files.length === 1) {
+        handleSpriteFile(files[0], forcedKind);
+        return;
+      }
+
+      const assigned = { walk: false, jump: false, swipe: false, slam: false };
+      const unassigned = [];
+      files.forEach(f => {
+        const lower = f.name.toLowerCase();
+        if ((lower.includes('slam') || lower.includes('lasagna') || lower.includes('nova') || lower.includes('splat')) && !assigned.slam) {
+          assigned.slam = true;
+          handleSpriteFile(f, 'slam');
+        } else if ((lower.includes('swipe') || lower.includes('claw') || lower.includes('attack')) && !assigned.swipe) {
+          assigned.swipe = true;
+          handleSpriteFile(f, 'swipe');
+        } else if ((lower.includes('fscv') || lower.includes('jump')) && !assigned.jump) {
+          assigned.jump = true;
+          handleSpriteFile(f, 'jump');
+        } else if ((lower.includes('aodg') || lower.includes('walk') || lower.includes('idle')) && !assigned.walk) {
+          assigned.walk = true;
+          handleSpriteFile(f, 'walk');
+        } else {
+          unassigned.push(f);
+        }
+      });
+
+      const order = ['walk', 'jump', 'swipe', 'slam'];
+      unassigned.forEach(f => {
+        const nextEmpty = order.find(k => !assigned[k] && !SPRITE_MAP[k].ready) || order.find(k => !assigned[k]);
+        if (nextEmpty) {
+          assigned[nextEmpty] = true;
+          handleSpriteFile(f, nextEmpty);
+        }
+      });
+    }
+
+    async function initSprites() {
+      const [cachedWalk, cachedJump, cachedSwipe, cachedSlam] = await Promise.all([
+        SpriteCache.get('walk'),
+        SpriteCache.get('jump'),
+        SpriteCache.get('swipe'),
+        SpriteCache.get('slam')
+      ]);
+
+      if (cachedWalk) loadSpriteFromSrc(URL.createObjectURL(cachedWalk), walkSprite, 'idb', true);
+      else loadSpriteFromSrc(WALK_SPRITE_URL, walkSprite, 'http', false);
+
+      if (cachedJump) loadSpriteFromSrc(URL.createObjectURL(cachedJump), jumpSprite, 'idb', true);
+      else loadSpriteFromSrc(JUMP_SPRITE_URL, jumpSprite, 'http', false);
+
+      if (cachedSwipe) loadSpriteFromSrc(URL.createObjectURL(cachedSwipe), swipeSprite, 'idb', true);
+      else loadSpriteFromSrc(SWIPE_SPRITE_URL, swipeSprite, 'http', false);
+
+      if (cachedSlam) loadSpriteFromSrc(URL.createObjectURL(cachedSlam), slamSprite, 'idb', true);
+      else loadSpriteFromSrc(SLAM_SPRITE_URL, slamSprite, 'http', false);
+    }
+
+    function renderTitleSpritePreviews(nowSec) {
+      const titleEl = document.getElementById('title-overlay');
+      if (!titleEl || titleEl.classList.contains('hidden')) return;
+      const frame = Math.floor(nowSec * 9) % 8;
+      [
+        { id: 'preview-walk-canvas', sheet: walkSprite },
+        { id: 'preview-jump-canvas', sheet: jumpSprite },
+        { id: 'preview-swipe-canvas', sheet: swipeSprite },
+        { id: 'preview-slam-canvas', sheet: slamSprite }
+      ].forEach(({ id, sheet }) => {
+        const c = document.getElementById(id);
+        if (!c) return;
+        const pctx = c.getContext('2d');
+        pctx.clearRect(0, 0, c.width, c.height);
+        if (sheet.ready && sheet.canvas) {
+          pctx.drawImage(sheet.canvas, frame * sheet.cellW, 0, sheet.cellW, sheet.cellH, 2, 2, c.width - 4, c.height - 4);
+        } else {
+          pctx.save();
+          pctx.translate(c.width / 2, c.height / 2 + 10);
+          pctx.fillStyle = '#f97316';
+          pctx.strokeStyle = '#000';
+          pctx.lineWidth = 2;
+          pctx.beginPath();
+          pctx.ellipse(0, -9, 12, 14, 0, 0, Math.PI * 2);
+          pctx.fill();
+          pctx.stroke();
+          pctx.fillStyle = '#fff';
+          pctx.beginPath();
+          pctx.arc(-4, -13, 3.5, 0, Math.PI * 2);
+          pctx.arc(4, -13, 3.5, 0, Math.PI * 2);
+          pctx.fill();
+          pctx.stroke();
+          pctx.fillStyle = '#000';
+          pctx.beginPath();
+          pctx.arc(-3.5, -12, 1.4, 0, Math.PI * 2);
+          pctx.arc(3.5, -12, 1.4, 0, Math.PI * 2);
+          pctx.fill();
+          pctx.restore();
+        }
+      });
+    }
+
+    /* =========================================================================
+       2. WEB AUDIO SYNTHESIZER (NO EXTERNAL AUDIO FILES)
+       ========================================================================= */
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      ensure() {
+        if (this.muted) return null;
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+      tone(f1, f2, dur, type = 'sine', gainVal = 0.14) {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f1, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), now + dur);
+        g.gain.setValueAtTime(gainVal, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+      jump() { this.tone(240, 520, 0.13, 'triangle', 0.13); }
+      doubleJump() { this.tone(360, 740, 0.15, 'sine', 0.14); }
+      stomp() { this.tone(180, 620, 0.14, 'square', 0.12); }
+      blockSmash() { this.tone(420, 880, 0.16, 'triangle', 0.15); }
+      slash() { this.tone(560, 140, 0.11, 'sawtooth', 0.11); }
+      slam() {
+        this.tone(135, 36, 0.36, 'sawtooth', 0.22);
+        this.tone(310, 75, 0.26, 'triangle', 0.16);
+        setTimeout(() => this.tone(240, 95, 0.14, 'square', 0.1), 55);
+      }
+      dash() { this.tone(310, 700, 0.13, 'sine', 0.12); }
+      loot() {
+        this.tone(523, 784, 0.11, 'triangle', 0.13);
+        setTimeout(() => this.tone(784, 1046, 0.14, 'triangle', 0.12), 70);
+      }
+      potion() { this.tone(320, 640, 0.22, 'sine', 0.15); }
+      hurt() { this.tone(160, 55, 0.18, 'sawtooth', 0.18); }
+      levelUp() {
+        [523, 659, 784, 1046].forEach((f, i) => {
+          setTimeout(() => this.tone(f, f * 1.04, 0.16, 'triangle', 0.14), i * 80);
+        });
+      }
+      victory() {
+        [523, 659, 784, 1046, 1318].forEach((f, i) => {
+          setTimeout(() => this.tone(f, f, 0.24, 'triangle', 0.15), i * 100);
+        });
+      }
+    }
+    const sfx = new SoundFX();
+
+    /* =========================================================================
+       3. IN-MEMORY EVENT MODELING PIPELINE (Command -> EventStore -> ReadModels)
+       ========================================================================= */
+    const EVENT_TYPES = [
+      'RunStarted', 'EnemyStomped', 'BlockSmashed', 'ClawSwiped',
+      'LasagnaSlamCast', 'LootCollected', 'PotionConsumed', 'LevelGained', 'MondayBossDefeated'
+    ];
+
+    const ReadModels = {
+      SessionView: { status: 'TITLE', paused: false, startTime: 0 },
+      DungeonHUDView: {
+        hp: 100, maxHp: 100, mp: 100, maxMp: 100,
+        lvl: 1, xp: 0, nextXp: 100, atk: 22, speed: 5.4, combo: 0
+      },
+      InventoryView: { potions: 3, lasagna: 0, lootCount: 0 },
+      VictoryView: { enemiesDefeated: 0, blocksSmashed: 0, durationSec: 0 }
+    };
+
+    const EventStore = {
+      events: [],
+      cmdCounts: {},
+      evtCounts: {},
+      reset() {
+        this.events = [];
+        this.cmdCounts = {};
+        this.evtCounts = {};
+        ReadModels.SessionView = { status: 'PLAYING', paused: false, startTime: performance.now() };
+        ReadModels.DungeonHUDView = {
+          hp: 100, maxHp: 100, mp: 100, maxMp: 100,
+          lvl: 1, xp: 0, nextXp: 100, atk: 22, speed: 5.4, combo: 0
+        };
+        ReadModels.InventoryView = { potions: 3, lasagna: 0, lootCount: 0 };
+        ReadModels.VictoryView = { enemiesDefeated: 0, blocksSmashed: 0, durationSec: 0 };
+        updateEventModelUI();
+      },
+      append(cmd, evtType, payload = {}) {
+        const entry = {
+          id: this.events.length + 1,
+          ts: new Date().toLocaleTimeString(),
+          cmd,
+          type: evtType,
+          payload
+        };
+        this.events.push(entry);
+        this.cmdCounts[cmd] = (this.cmdCounts[cmd] || 0) + 1;
+        this.evtCounts[evtType] = (this.evtCounts[evtType] || 0) + 1;
+        projectReadModels(entry);
+        updateEventModelUI();
+        return entry;
+      }
+    };
+
+    function checkLevelUp() {
+      const h = ReadModels.DungeonHUDView;
+      while (h.xp >= h.nextXp) {
+        h.xp -= h.nextXp;
+        h.lvl += 1;
+        h.nextXp = Math.round(h.nextXp * 1.45);
+        h.maxHp += 20;
+        h.maxMp += 15;
+        h.hp = h.maxHp;
+        h.mp = h.maxMp;
+        h.atk += 7;
+        levelUpTimer = 1.8;
+        sfx.levelUp();
+        showToast(`⭐ LEVEL UP! Garfield is now Level ${h.lvl}!`, 'rarity-rare');
+        CommandHandler.dispatch('LevelUp', { newLevel: h.lvl, atk: h.atk });
+      }
+    }
+
+    function projectReadModels(entry) {
+      const h = ReadModels.DungeonHUDView;
+      const inv = ReadModels.InventoryView;
+      const v = ReadModels.VictoryView;
+      const p = entry.payload || {};
+
+      switch (entry.type) {
+        case 'EnemyStomped':
+          h.combo++;
+          if (p.killed) {
+            v.enemiesDefeated++;
+            h.xp += (p.xp || 25);
+            checkLevelUp();
+          }
+          break;
+        case 'ClawSwiped':
+          if (p.killed) {
+            v.enemiesDefeated++;
+            h.xp += (p.xp || 22);
+            checkLevelUp();
+          }
+          break;
+        case 'BlockSmashed':
+          v.blocksSmashed++;
+          break;
+        case 'LasagnaSlamCast':
+          h.mp = Math.max(0, h.mp - (p.cost || 25));
+          break;
+        case 'LootCollected':
+          inv.lootCount++;
+          if (p.kind === 'lasagna') {
+            inv.lasagna += (p.amount || 1);
+            h.hp = Math.min(h.maxHp, h.hp + 15);
+          } else if (p.kind === 'potion') {
+            inv.potions += 1;
+          } else if (p.kind === 'relic') {
+            h.atk += (p.atkBonus || 5);
+          }
+          break;
+        case 'PotionConsumed':
+          inv.potions = Math.max(0, inv.potions - 1);
+          h.hp = Math.min(h.maxHp, h.hp + 45);
+          h.mp = Math.min(h.maxMp, h.mp + 40);
+          break;
+        case 'MondayBossDefeated':
+          ReadModels.SessionView.status = 'VICTORY';
+          v.durationSec = Math.round((performance.now() - ReadModels.SessionView.startTime) / 1000);
+          showVictoryScreen();
+          break;
+      }
+    }
+
+    const CommandHandler = {
+      dispatch(cmd, payload = {}) {
+        const map = {
+          StartRun: 'RunStarted',
+          JumpAndStomp: 'EnemyStomped',
+          SmashBlock: 'BlockSmashed',
+          ClawSwipe: 'ClawSwiped',
+          CastLasagnaSlam: 'LasagnaSlamCast',
+          CollectLoot: 'LootCollected',
+          DrinkPotion: 'PotionConsumed',
+          LevelUp: 'LevelGained',
+          DefeatMondayBoss: 'MondayBossDefeated'
+        };
+        if (map[cmd]) return EventStore.append(cmd, map[cmd], payload);
+        return null;
+      }
+    };
+
+    function updateEventModelUI() {
+      const btnCount = document.getElementById('em-btn-count');
+      if (btnCount) btnCount.textContent = String(EventStore.events.length);
+
+      Object.keys(EventStore.cmdCounts).forEach(cmd => {
+        const el = document.getElementById(`cnt-cmd-${cmd}`);
+        if (el) el.textContent = String(EventStore.cmdCounts[cmd]);
+      });
+
+      EVENT_TYPES.forEach(evt => {
+        const el = document.getElementById(`cnt-evt-${evt}`);
+        if (el) el.textContent = String(EventStore.evtCounts[evt] || 0);
+      });
+
+      const logEl = document.getElementById('em-log');
+      if (logEl) {
+        if (!EventStore.events.length) {
+          logEl.textContent = 'No events recorded yet. Enter the Catacombs to start the EventStore stream!';
+        } else {
+          const recent = EventStore.events.slice(-24).reverse();
+          logEl.innerHTML = recent.map(e =>
+            `<div class="log-entry"><span style="color:#94a3b8;">#${e.id} [${e.ts}]</span> <span style="color:#60a5fa;">${e.cmd}</span> → <span style="color:#fb923c;">${e.type}</span> <span style="color:#cbd5e1;">${JSON.stringify(e.payload)}</span></div>`
+          ).join('');
+        }
+      }
+    }
+
+    /* =========================================================================
+       4. ISOMETRIC DUNGEON WORLD & PROJECTION
+       ========================================================================= */
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const TILE_W = 68;
+    const TILE_H = 34;
+    const MAP_SIZE = 26;
+
+    // Tile IDs: 0=stone floor, 1=raised stone ledge (z=26), 2=lava trench, 3=Pooky bounce pad, 4=wall pillar
+    let dungeonMap = [];
+    let torches = [];
+    let mysteryBlocks = [];
+    let enemies = [];
+    let lootDrops = [];
+    let particles = [];
+    let floatingTexts = [];
+    let shockwaves = [];
+    let splatDecals = [];
+    let afterimages = [];
+    let boss = null;
+
+    let camX = 0;
+    let camY = 0;
+    let screenShake = 0;
+    let levelUpTimer = 0;
+
+    const player = {
+      x: 3.5, y: 3.5, z: 0,
+      vx: 0, vy: 0, vz: 0,
+      dirRow: 0, animFrame: 0, animTimer: 0,
+      jumpsLeft: 2, grounded: true,
+      takeoffTimer: 0, landTimer: 0,
+      invuln: 0,
+      clawCd: 0, swipeTimer: 0, swipeHitDone: false, clawAngle: Math.PI / 2,
+      novaCd: 0, slamTimer: 0, slamImpactDone: false,
+      dashCd: 0, dashTimer: 0,
+      squashX: 1, squashY: 1,
+      moveTarget: null
+    };
+
+    const keys = {};
+
+    function isoToScreen(wx, wy, wz = 0) {
+      return {
+        x: (wx - wy) * (TILE_W / 2),
+        y: (wx + wy) * (TILE_H / 2) - wz
+      };
+    }
+
+    function screenToIso(sx, sy) {
+      const a = sx / (TILE_W / 2);
+      const b = sy / (TILE_H / 2);
+      return { x: (a + b) / 2, y: (b - a) / 2 };
+    }
+
+    function getTile(wx, wy) {
+      const tx = Math.floor(wx);
+      const ty = Math.floor(wy);
+      if (tx < 0 || ty < 0 || tx >= MAP_SIZE || ty >= MAP_SIZE) return 4;
+      return dungeonMap[ty][tx];
+    }
+
+    function getFloorZ(wx, wy) {
+      const t = getTile(wx, wy);
+      if (t === 1) return 26;
+      return 0;
+    }
+
+    /**
+     * Animation State Machine:
+     * Priority: slam > swipe > jump (airborne or 120ms landing recovery) > walk / idle.
+     */
+    function getActiveSpriteAndFrame() {
+      if (player.slamTimer > 0) {
+        const progress = 1 - (player.slamTimer / 0.56);
+        const frame = Math.max(0, Math.min(7, Math.floor(progress * 8)));
+        return { sheet: slamSprite.ready ? slamSprite : walkSprite, frame, state: 'slam' };
+      }
+      if (player.swipeTimer > 0) {
+        const progress = 1 - (player.swipeTimer / 0.34);
+        const frame = Math.max(0, Math.min(7, Math.floor(progress * 8)));
+        return { sheet: swipeSprite.ready ? swipeSprite : walkSprite, frame, state: 'swipe' };
+      }
+      if (!player.grounded && jumpSprite.ready) {
+        let frame = 3;
+        if (player.takeoffTimer > 0.025) frame = 0;
+        else if (player.takeoffTimer > 0) frame = 1;
+        else if (player.vz > 140) frame = 2;
+        else if (Math.abs(player.vz) <= 140) frame = 3;
+        else if (player.vz > -240) frame = 4;
+        else frame = 5;
+        return { sheet: jumpSprite, frame, state: 'jump' };
+      }
+      if (player.landTimer > 0 && jumpSprite.ready) {
+        const frame = player.landTimer > 0.06 ? 6 : 7;
+        return { sheet: jumpSprite, frame, state: 'jump' };
+      }
+      return { sheet: walkSprite, frame: player.animFrame, state: 'walk' };
+    }
+
+    function buildDungeon() {
+      dungeonMap = Array.from({ length: MAP_SIZE }, (_, y) =>
+        Array.from({ length: MAP_SIZE }, (_, x) => {
+          if (x === 0 || y === 0 || x === MAP_SIZE - 1 || y === MAP_SIZE - 1) return 4;
+          return 0;
+        })
+      );
+
+      // Raised stone ledges for Mario-style verticality
+      for (let y = 5; y <= 8; y++) for (let x = 6; x <= 9; x++) dungeonMap[y][x] = 1;
+      for (let y = 11; y <= 14; y++) for (let x = 4; x <= 7; x++) dungeonMap[y][x] = 1;
+      for (let y = 6; y <= 9; y++) for (let x = 14; x <= 17; x++) dungeonMap[y][x] = 1;
+      for (let y = 13; y <= 16; y++) for (let x = 11; x <= 14; x++) dungeonMap[y][x] = 1;
+
+      // Lava trenches
+      for (let x = 9; x <= 13; x++) { dungeonMap[9][x] = 2; dungeonMap[10][x] = 2; }
+      for (let y = 15; y <= 18; y++) { dungeonMap[y][8] = 2; dungeonMap[y][9] = 2; }
+
+      // Gothic pillars
+      [[4, 8], [10, 4], [15, 11], [19, 15], [16, 20]].forEach(([px, py]) => {
+        dungeonMap[py][px] = 4;
+      });
+
+      // Bouncy Pooky Cushion Pads
+      [[5, 7], [8, 12], [13, 8], [15, 16]].forEach(([bx, by]) => {
+        dungeonMap[by][bx] = 3;
+      });
+
+      torches = [
+        { x: 2.5, y: 2.5 }, { x: 8.5, y: 4.5 }, { x: 14.5, y: 5.5 },
+        { x: 6.5, y: 15.5 }, { x: 17.5, y: 14.5 }, { x: 21.5, y: 18.5 }, { x: 18.5, y: 21.5 }
+      ];
+
+      mysteryBlocks = [
+        { id: 1, x: 7.5, y: 6.5, z: 66, used: false, bump: 0 },
+        { id: 2, x: 5.5, y: 12.5, z: 66, used: false, bump: 0 },
+        { id: 3, x: 15.5, y: 7.5, z: 66, used: false, bump: 0 },
+        { id: 4, x: 12.5, y: 14.5, z: 66, used: false, bump: 0 },
+        { id: 5, x: 17.5, y: 17.5, z: 42, used: false, bump: 0 }
+      ];
+
+      enemies = [
+        makeEnemy('imp', 8.5, 4.5),
+        makeEnemy('nermal', 7.5, 7.5),
+        makeEnemy('imp', 5.5, 10.5),
+        makeEnemy('skeleton', 11.5, 6.5),
+        makeEnemy('nermal', 15.5, 8.5),
+        makeEnemy('skeleton', 13.5, 13.5),
+        makeEnemy('imp', 11.5, 17.5),
+        makeEnemy('nermal', 16.5, 16.5),
+        makeEnemy('skeleton', 18.5, 12.5)
+      ];
+
+      boss = {
+        x: 20.5, y: 20.5, z: 0,
+        hp: 500, maxHp: 500,
+        atkCd: 1.6, slamCd: 3.5,
+        hitFlash: 0,
+        active: false
+      };
+
+      lootDrops = [];
+      particles = [];
+      floatingTexts = [];
+      shockwaves = [];
+      splatDecals = [];
+      afterimages = [];
+    }
+
+    function makeEnemy(type, x, y) {
+      const specs = {
+        imp: { name: 'Alarm Clock Imp', hp: 50, speed: 2.3, xp: 24, color: '#ef4444', icon: '⏰' },
+        nermal: { name: 'Spider-Nermal', hp: 65, speed: 2.7, xp: 30, color: '#a855f7', icon: '🕷️' },
+        skeleton: { name: 'Skeletal Monday', hp: 90, speed: 1.9, xp: 38, color: '#cbd5e1', icon: '💀' }
+      };
+      const s = specs[type];
+      return {
+        id: Math.random().toString(36).slice(2, 8),
+        type, name: s.name, icon: s.icon, color: s.color,
+        x, y, z: getFloorZ(x, y), vz: 0,
+        hp: s.hp, maxHp: s.hp, speed: s.speed, xp: s.xp,
+        atkCd: 0.8, hitFlash: 0
+      };
+    }
+
+    /* =========================================================================
+       5. COMBAT, LOOT, TOASTS & ACTIONS
+       ========================================================================= */
+    function showToast(msg, cls = 'rarity-common') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const div = document.createElement('div');
+      div.className = `toast ${cls}`;
+      div.textContent = msg;
+      container.appendChild(div);
+      setTimeout(() => div.remove(), 2600);
+    }
+
+    function spawnFloatingText(x, y, z, text, color = '#fff') {
+      floatingTexts.push({ x, y, z, text, color, life: 1.0 });
+    }
+
+    function spawnParticles(x, y, z, color, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 1.2 + Math.random() * 2.8;
+        particles.push({
+          x, y, z,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          vz: 80 + Math.random() * 160,
+          color,
+          size: 2.5 + Math.random() * 3.5,
+          life: 0.45 + Math.random() * 0.35
+        });
+      }
+    }
+
+    function spawnLoot(x, y, z, guaranteedRare = false) {
+      const roll = Math.random();
+      let item;
+      if (guaranteedRare || roll > 0.72) {
+        item = { kind: 'relic', name: 'Legendary Pan of Napping (+6 ATK)', rarity: 'legendary', color: '#f97316', icon: '🍳', atkBonus: 6 };
+      } else if (roll > 0.38) {
+        item = { kind: 'lasagna', name: 'Hot Tray of Lasagna (+15 HP)', rarity: 'rare', color: '#fde047', icon: '🍝', amount: 1 };
+      } else {
+        item = { kind: 'potion', name: 'Espresso Flask (+1 Potion)', rarity: 'magic', color: '#60a5fa', icon: '🧪' };
+      }
+      lootDrops.push({ ...item, x, y, z: z + 14, vz: 160, bob: Math.random() * Math.PI * 2 });
+    }
+
+    function doJump() {
+      if (ReadModels.SessionView.status !== 'PLAYING' || ReadModels.SessionView.paused) return;
+      if (player.jumpsLeft <= 0) return;
+      const isDouble = !player.grounded;
+      player.vz = isDouble ? 360 : 395;
+      player.grounded = false;
+      player.jumpsLeft -= 1;
+      player.takeoffTimer = 0.055;
+      player.landTimer = 0;
+      player.squashX = 0.82;
+      player.squashY = 1.24;
+      if (isDouble) {
+        sfx.doubleJump();
+        shockwaves.push({ x: player.x, y: player.y, z: player.z + 6, r: 0.25, maxR: 1.5, friendly: true, color: '#fde047' });
+      } else {
+        sfx.jump();
+      }
+    }
+
+    function doClawSwipe() {
+      if (ReadModels.SessionView.status !== 'PLAYING' || ReadModels.SessionView.paused) return;
+      if (player.clawCd > 0 || player.slamTimer > 0) return;
+      player.clawCd = 0.36;
+      player.swipeTimer = 0.34;
+      player.swipeHitDone = false;
+      player.squashX = 1.18;
+      player.squashY = 0.88;
+      sfx.slash();
+    }
+
+    function executeClawSwipeHit() {
+      const dmg = ReadModels.DungeonHUDView.atk;
+      let hitAny = false;
+
+      enemies.forEach(e => {
+        const d = Math.hypot(e.x - player.x, e.y - player.y);
+        if (d < 2.35 && Math.abs(e.z - player.z) < 42) {
+          hitAny = true;
+          damageEnemy(e, dmg, 'ClawSwipe');
+        }
+      });
+
+      if (boss && boss.hp > 0 && Math.hypot(boss.x - player.x, boss.y - player.y) < 2.9) {
+        hitAny = true;
+        damageBoss(dmg, 'ClawSwipe');
+      }
+
+      if (hitAny) screenShake = Math.max(screenShake, 0.12);
+    }
+
+    function doLasagnaNova() {
+      if (ReadModels.SessionView.status !== 'PLAYING' || ReadModels.SessionView.paused) return;
+      if (player.novaCd > 0 || player.slamTimer > 0) return;
+      if (ReadModels.DungeonHUDView.mp < 25) {
+        spawnFloatingText(player.x, player.y, player.z + 55, 'LOW NAP MANA!', '#fca5a5');
+        return;
+      }
+      player.novaCd = 2.4;
+      player.slamTimer = 0.56;
+      player.slamImpactDone = false;
+      player.swipeTimer = 0;
+      CommandHandler.dispatch('CastLasagnaSlam', { cost: 25, radius: 4.4 });
+      spawnFloatingText(player.x, player.y, player.z + 64, 'LASAGNA SLAM!', '#ffedd5');
+    }
+
+    function executeLasagnaSlamImpact() {
+      sfx.slam();
+      screenShake = 0.3;
+      const floorZ = getFloorZ(player.x, player.y);
+      shockwaves.push({ x: player.x, y: player.y, z: floorZ + 6, r: 0.4, maxR: 4.4, friendly: true, color: '#f97316' });
+      splatDecals.push({ x: player.x, y: player.y, z: floorZ, life: 4.5, maxLife: 4.5, r: 2.3 });
+
+      spawnParticles(player.x, player.y, player.z + 16, '#dc2626', 14);
+      spawnParticles(player.x, player.y, player.z + 18, '#fde047', 12);
+      spawnParticles(player.x, player.y, player.z + 14, '#fb923c', 10);
+
+      const dmg = Math.round(ReadModels.DungeonHUDView.atk * 1.9);
+      enemies.forEach(e => {
+        const dx = e.x - player.x;
+        const dy = e.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 4.5) {
+          if (dist > 0.1) {
+            const nx = e.x + (dx / dist) * 1.25;
+            const ny = e.y + (dy / dist) * 1.25;
+            if (getTile(nx, e.y) !== 4) e.x = nx;
+            if (getTile(e.x, ny) !== 4) e.y = ny;
+          }
+          e.vz = 190;
+          damageEnemy(e, dmg, 'ClawSwipe');
+        }
+      });
+
+      if (boss && boss.hp > 0 && Math.hypot(boss.x - player.x, boss.y - player.y) < 4.9) {
+        damageBoss(dmg, 'ClawSwipe');
+      }
+    }
+
+    function doCoffeeDash() {
+      if (ReadModels.SessionView.status !== 'PLAYING' || ReadModels.SessionView.paused) return;
+      if (player.dashCd > 0) return;
+      if (ReadModels.DungeonHUDView.mp < 15) {
+        spawnFloatingText(player.x, player.y, player.z + 55, 'LOW NAP MANA!', '#fca5a5');
+        return;
+      }
+      ReadModels.DungeonHUDView.mp -= 15;
+      player.dashCd = 1.4;
+      player.dashTimer = 0.22;
+      player.invuln = Math.max(player.invuln, 0.26);
+      sfx.dash();
+    }
+
+    function doDrinkPotion() {
+      if (ReadModels.SessionView.status !== 'PLAYING' || ReadModels.SessionView.paused) return;
+      if (ReadModels.InventoryView.potions <= 0) {
+        spawnFloatingText(player.x, player.y, player.z + 55, 'NO ESPRESSO!', '#fca5a5');
+        return;
+      }
+      sfx.potion();
+      CommandHandler.dispatch('DrinkPotion', { hpRestored: 45, mpRestored: 40 });
+      spawnParticles(player.x, player.y, player.z + 24, '#4ade80', 14);
+      spawnFloatingText(player.x, player.y, player.z + 60, '+45 HP / +40 MP', '#86efac');
+    }
+
+    function damageEnemy(e, dmg, cmdName) {
+      if (e.hp <= 0) return;
+      e.hp -= dmg;
+      e.hitFlash = 0.18;
+      spawnFloatingText(e.x, e.y, e.z + 44, `-${dmg}`, cmdName === 'JumpAndStomp' ? '#fde047' : '#fca5a5');
+      spawnParticles(e.x, e.y, e.z + 20, e.color, 9);
+      const killed = e.hp <= 0;
+      CommandHandler.dispatch(cmdName, { enemy: e.name, dmg, killed, xp: e.xp });
+      if (killed) {
+        spawnLoot(e.x, e.y, e.z, false);
+      }
+    }
+
+    function damageBoss(dmg, cmdName) {
+      if (!boss || boss.hp <= 0) return;
+      boss.hp = Math.max(0, boss.hp - dmg);
+      boss.hitFlash = 0.18;
+      spawnFloatingText(boss.x, boss.y, boss.z + 64, `-${dmg}`, '#fde047');
+      spawnParticles(boss.x, boss.y, boss.z + 32, '#ef4444', 12);
+      CommandHandler.dispatch(cmdName, { enemy: 'Lord Monday', dmg, killed: boss.hp <= 0, xp: 150 });
+      if (boss.hp <= 0) {
+        sfx.victory();
+        screenShake = 0.45;
+        spawnParticles(boss.x, boss.y, boss.z + 30, '#fde047', 35);
+        CommandHandler.dispatch('DefeatMondayBoss', { boss: 'Lord Monday' });
+      }
+    }
+
+    function hurtPlayer(dmg) {
+      if (player.invuln > 0 || ReadModels.SessionView.status !== 'PLAYING') return;
+      const h = ReadModels.DungeonHUDView;
+      h.hp = Math.max(0, h.hp - dmg);
+      h.combo = 0;
+      player.invuln = 0.75;
+      screenShake = 0.2;
+      sfx.hurt();
+      spawnFloatingText(player.x, player.y, player.z + 52, `-${dmg}`, '#ef4444');
+      if (h.hp <= 0) {
+        ReadModels.SessionView.status = 'GAMEOVER';
+        showGameOverScreen();
+      }
+    }
+
+    /* =========================================================================
+       6. GAME LOOP UPDATE
+       ========================================================================= */
+    function update(dt) {
+      if (ReadModels.SessionView.status !== 'PLAYING' || ReadModels.SessionView.paused) return;
+
+      const h = ReadModels.DungeonHUDView;
+      h.mp = Math.min(h.maxMp, h.mp + 4.5 * dt);
+
+      if (screenShake > 0) screenShake = Math.max(0, screenShake - dt);
+      if (levelUpTimer > 0) levelUpTimer = Math.max(0, levelUpTimer - dt);
+      if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
+      if (player.takeoffTimer > 0) player.takeoffTimer = Math.max(0, player.takeoffTimer - dt);
+      if (player.landTimer > 0) player.landTimer = Math.max(0, player.landTimer - dt);
+      if (player.clawCd > 0) player.clawCd = Math.max(0, player.clawCd - dt);
+      if (player.novaCd > 0) player.novaCd = Math.max(0, player.novaCd - dt);
+      if (player.dashCd > 0) player.dashCd = Math.max(0, player.dashCd - dt);
+
+      if (player.swipeTimer > 0) {
+        player.swipeTimer = Math.max(0, player.swipeTimer - dt);
+        const swipeFrame = Math.floor((1 - player.swipeTimer / 0.34) * 8);
+        if (!player.swipeHitDone && swipeFrame >= 3) {
+          player.swipeHitDone = true;
+          executeClawSwipeHit();
+        }
+      }
+
+      if (player.slamTimer > 0) {
+        player.slamTimer = Math.max(0, player.slamTimer - dt);
+        const slamFrame = Math.floor((1 - player.slamTimer / 0.56) * 8);
+        if (!player.slamImpactDone && slamFrame >= 4) {
+          player.slamImpactDone = true;
+          executeLasagnaSlamImpact();
+        }
+      }
+
+      if (player.dashTimer > 0) {
+        player.dashTimer = Math.max(0, player.dashTimer - dt);
+        const active = getActiveSpriteAndFrame();
+        afterimages.push({
+          x: player.x, y: player.y, z: player.z,
+          dirRow: player.dirRow, frame: active.frame, sheet: active.sheet,
+          life: 0.24
+        });
+      }
+
+      player.squashX += (1 - player.squashX) * Math.min(1, dt * 14);
+      player.squashY += (1 - player.squashY) * Math.min(1, dt * 14);
+
+      // 8-Directional Screen-Space Input -> Isometric World Vector
+      let sxIn = 0;
+      let syIn = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) syIn -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) syIn += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) sxIn -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) sxIn += 1;
+
+      const moveMult = player.slamTimer > 0 ? 0.2 : (player.swipeTimer > 0 ? 0.6 : 1);
+      if (sxIn !== 0 || syIn !== 0) {
+        player.moveTarget = null;
+        const len = Math.hypot(sxIn, syIn);
+        sxIn /= len;
+        syIn /= len;
+        const wxDir = sxIn + syIn;
+        const wyDir = syIn - sxIn;
+        const wLen = Math.hypot(wxDir, wyDir) || 1;
+        const spd = h.speed * (player.dashTimer > 0 ? 2.4 : 1) * moveMult;
+        player.vx = (wxDir / wLen) * spd;
+        player.vy = (wyDir / wLen) * spd;
+      } else if (player.moveTarget) {
+        const dx = player.moveTarget.x - player.x;
+        const dy = player.moveTarget.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 0.25) {
+          player.moveTarget = null;
+          player.vx = 0;
+          player.vy = 0;
+        } else {
+          const spd = h.speed * (player.dashTimer > 0 ? 2.4 : 1) * moveMult;
+          player.vx = (dx / dist) * spd;
+          player.vy = (dy / dist) * spd;
+        }
+      } else {
+        player.vx *= 0.72;
+        player.vy *= 0.72;
+        if (Math.hypot(player.vx, player.vy) < 0.15) {
+          player.vx = 0;
+          player.vy = 0;
+        }
+      }
+
+      // Compute screen-space direction for 8-row sprite orientation
+      const screenVx = (player.vx - player.vy) * (TILE_W / 2);
+      const screenVy = (player.vx + player.vy) * (TILE_H / 2);
+      if (Math.hypot(screenVx, screenVy) > 8) {
+        const ang = Math.atan2(screenVy, screenVx);
+        player.clawAngle = ang;
+        // Row mapping: 0=S, 1=SW, 2=W, 3=NW, 4=N, 5=NE, 6=E, 7=SE
+        const shifted = ((ang - Math.PI / 2) + Math.PI * 2) % (Math.PI * 2);
+        player.dirRow = Math.round(shifted / (Math.PI / 4)) % 8;
+
+        player.animTimer += dt * 11;
+        if (player.animTimer >= 1) {
+          player.animTimer -= 1;
+          player.animFrame = (player.animFrame + 1) % 8;
+        }
+      } else {
+        player.animFrame = 0;
+      }
+
+      // Horizontal movement with wall & raised-ledge collision
+      const nextX = player.x + player.vx * dt;
+      const nextY = player.y + player.vy * dt;
+      if (getTile(nextX, player.y) !== 4 && (getFloorZ(nextX, player.y) <= player.z + 10)) {
+        player.x = nextX;
+      }
+      if (getTile(player.x, nextY) !== 4 && (getFloorZ(player.x, nextY) <= player.z + 10)) {
+        player.y = nextY;
+      }
+
+      // Vertical Mario-style gravity
+      player.vz -= 1040 * dt;
+      player.z += player.vz * dt;
+      const floorZ = getFloorZ(player.x, player.y);
+
+      if (player.z <= floorZ) {
+        if (!player.grounded && player.vz < -120) {
+          player.landTimer = 0.12;
+          player.squashX = 1.2;
+          player.squashY = 0.82;
+        }
+        player.z = floorZ;
+        player.vz = 0;
+        player.grounded = true;
+        player.jumpsLeft = 2;
+
+        const curTile = getTile(player.x, player.y);
+        if (curTile === 3) {
+          // Pooky Cushion Bounce Pad!
+          player.vz = 510;
+          player.grounded = false;
+          player.jumpsLeft = 1;
+          sfx.doubleJump();
+          spawnFloatingText(player.x, player.y, player.z + 40, 'POOKY BOUNCE!', '#f472b6');
+        } else if (curTile === 2) {
+          // Lava Trench hazard
+          hurtPlayer(12);
+          player.vz = 320;
+          player.grounded = false;
+        }
+      } else {
+        player.grounded = false;
+      }
+
+      // Mystery ? Blocks Headbutt check
+      mysteryBlocks.forEach(b => {
+        if (b.bump > 0) b.bump = Math.max(0, b.bump - dt * 40);
+        if (!b.used && player.vz > 0) {
+          const dist = Math.hypot(player.x - b.x, player.y - b.y);
+          if (dist < 0.9 && player.z + 44 >= b.z - 8 && player.z <= b.z + 14) {
+            b.used = true;
+            b.bump = 12;
+            player.vz = -60;
+            sfx.blockSmash();
+            CommandHandler.dispatch('SmashBlock', { blockId: b.id });
+            spawnParticles(b.x, b.y, b.z + 12, '#fde047', 16);
+            spawnLoot(b.x, b.y, b.z + 16, true);
+          }
+        }
+      });
+
+      // Enemies update + Mario Head-Stomp check
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        if (e.hp <= 0) {
+          enemies.splice(i, 1);
+          continue;
+        }
+        if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+        if (e.atkCd > 0) e.atkCd = Math.max(0, e.atkCd - dt);
+
+        e.vz -= 900 * dt;
+        e.z += e.vz * dt;
+        const efz = getFloorZ(e.x, e.y);
+        if (e.z < efz) { e.z = efz; e.vz = 0; }
+
+        const dx = player.x - e.x;
+        const dy = player.y - e.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < 8.5 && dist > 0.65) {
+          const nx = e.x + (dx / dist) * e.speed * dt;
+          const ny = e.y + (dy / dist) * e.speed * dt;
+          if (getTile(nx, e.y) !== 4 && getTile(nx, e.y) !== 2) e.x = nx;
+          if (getTile(e.x, ny) !== 4 && getTile(e.x, ny) !== 2) e.y = ny;
+        }
+
+        if (dist < 0.95) {
+          if (player.vz < -20 && player.z > e.z + 12) {
+            // Mario Head-Stomp!
+            player.vz = 385;
+            player.jumpsLeft = 2;
+            player.squashX = 1.25;
+            player.squashY = 0.78;
+            sfx.stomp();
+            damageEnemy(e, Math.round(h.atk * 1.45), 'JumpAndStomp');
+          } else if (Math.abs(player.z - e.z) < 22 && e.atkCd <= 0) {
+            e.atkCd = 1.1;
+            hurtPlayer(10);
+          }
+        }
+      }
+
+      // Boss (Lord Monday) update
+      if (boss && boss.hp > 0) {
+        const bDist = Math.hypot(player.x - boss.x, player.y - boss.y);
+        if (bDist < 10.5) boss.active = true;
+        if (boss.hitFlash > 0) boss.hitFlash = Math.max(0, boss.hitFlash - dt);
+
+        if (boss.active) {
+          const dx = player.x - boss.x;
+          const dy = player.y - boss.y;
+          if (bDist > 1.4) {
+            boss.x += (dx / bDist) * 1.75 * dt;
+            boss.y += (dy / bDist) * 1.75 * dt;
+          }
+
+          boss.slamCd -= dt;
+          if (boss.slamCd <= 0) {
+            boss.slamCd = 3.6;
+            shockwaves.push({ x: boss.x, y: boss.y, z: 6, r: 0.4, maxR: 4.5, friendly: false, color: '#dc2626' });
+            screenShake = 0.22;
+            spawnFloatingText(boss.x, boss.y, 75, 'MONDAY SHOCKWAVE!', '#fca5a5');
+            if (bDist < 4.5 && player.z < 18) hurtPlayer(18);
+          }
+
+          if (bDist < 1.35) {
+            if (player.vz < -20 && player.z > 20) {
+              player.vz = 420;
+              player.jumpsLeft = 2;
+              sfx.stomp();
+              damageBoss(Math.round(h.atk * 1.5), 'JumpAndStomp');
+            } else if (player.z < 24 && boss.atkCd <= 0) {
+              boss.atkCd = 1.2;
+              hurtPlayer(16);
+            }
+          }
+          if (boss.atkCd > 0) boss.atkCd -= dt;
+        }
+      }
+
+      // Loot drops physics & pickup
+      for (let i = lootDrops.length - 1; i >= 0; i--) {
+        const l = lootDrops[i];
+        l.bob += dt * 4;
+        l.vz -= 780 * dt;
+        l.z += l.vz * dt;
+        const lfz = getFloorZ(l.x, l.y);
+        if (l.z < lfz) { l.z = lfz; l.vz = 0; }
+        if (Math.hypot(player.x - l.x, player.y - l.y) < 1.0 && Math.abs(player.z - l.z) < 35) {
+          sfx.loot();
+          CommandHandler.dispatch('CollectLoot', { kind: l.kind, name: l.name, amount: l.amount, atkBonus: l.atkBonus });
+          showToast(`✨ ${l.name}`, `rarity-${l.rarity}`);
+          lootDrops.splice(i, 1);
+        }
+      }
+
+      // Particles, shockwaves, splat decals, afterimages, floating texts
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vz -= 520 * dt;
+        p.z = Math.max(0, p.z + p.vz * dt);
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.r += 11 * dt;
+        if (sw.r >= sw.maxR) shockwaves.splice(i, 1);
+      }
+
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        floatingTexts[i].life -= dt;
+        floatingTexts[i].z += 36 * dt;
+        if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+      }
+
+      for (let i = splatDecals.length - 1; i >= 0; i--) {
+        splatDecals[i].life -= dt;
+        if (splatDecals[i].life <= 0) splatDecals.splice(i, 1);
+      }
+
+      for (let i = afterimages.length - 1; i >= 0; i--) {
+        afterimages[i].life -= dt;
+        if (afterimages[i].life <= 0) afterimages.splice(i, 1);
+      }
+
+      // Smooth camera follow
+      const targetScreen = isoToScreen(player.x, player.y, player.z * 0.4);
+      camX += (targetScreen.x - camX) * Math.min(1, dt * 8);
+      camY += (targetScreen.y - camY) * Math.min(1, dt * 8);
+    }
+
+    /* =========================================================================
+       7. ISOMETRIC RENDERER
+       ========================================================================= */
+    function drawTile(tx, ty, type, nowSec) {
+      const topZ = type === 1 ? 26 : (type === 4 ? 46 : 0);
+      const p = isoToScreen(tx, ty, topZ);
+      const hw = TILE_W / 2;
+      const hh = TILE_H / 2;
+
+      // Extruded side faces for raised ledges & walls
+      if (topZ > 0) {
+        ctx.fillStyle = type === 4 ? '#1e131a' : '#2d1c25';
+        ctx.beginPath();
+        ctx.moveTo(p.x - hw, p.y + hh);
+        ctx.lineTo(p.x, p.y + TILE_H);
+        ctx.lineTo(p.x, p.y + TILE_H + topZ);
+        ctx.lineTo(p.x - hw, p.y + hh + topZ);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = type === 4 ? '#140c11' : '#21141c';
+        ctx.beginPath();
+        ctx.moveTo(p.x + hw, p.y + hh);
+        ctx.lineTo(p.x, p.y + TILE_H);
+        ctx.lineTo(p.x, p.y + TILE_H + topZ);
+        ctx.lineTo(p.x + hw, p.y + hh + topZ);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Top diamond face
+      if (type === 2) {
+        const pulse = 0.5 + 0.5 * Math.sin(nowSec * 4 + tx + ty);
+        ctx.fillStyle = `rgb(${205 + Math.round(pulse * 40)}, ${55 + Math.round(pulse * 40)}, 14)`;
+      } else if (type === 3) {
+        ctx.fillStyle = '#be185d';
+      } else if (type === 1) {
+        ctx.fillStyle = (tx + ty) % 2 === 0 ? '#46303d' : '#3d2935';
+      } else if (type === 4) {
+        ctx.fillStyle = '#291a23';
+      } else {
+        ctx.fillStyle = (tx + ty) % 2 === 0 ? '#24171f' : '#1e131a';
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x + hw, p.y + hh);
+      ctx.lineTo(p.x, p.y + TILE_H);
+      ctx.lineTo(p.x - hw, p.y + hh);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(230, 184, 92, 0.12)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      if (type === 3) {
+        ctx.fillStyle = '#fbcfe8';
+        ctx.font = '14px Inter';
+        ctx.textAlign = 'center';
+        ctx.fillText('🧸', p.x, p.y + hh + 5);
+      }
+    }
+
+    function drawShadow(wx, wy, wz, radius) {
+      const fz = getFloorZ(wx, wy);
+      const heightAbove = Math.max(0, wz - fz);
+      const scale = Math.max(0.4, 1 - heightAbove / 220);
+      const p = isoToScreen(wx, wy, fz);
+      ctx.save();
+      ctx.fillStyle = `rgba(0, 0, 0, ${0.46 * scale})`;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + TILE_H * 0.5, radius * scale, radius * 0.5 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawGarfieldSprite(wx, wy, wz, dirRow, frame, alpha = 1, sx = 1, sy = 1, sheet = walkSprite) {
+      const p = isoToScreen(wx, wy, wz);
+      const footX = p.x;
+      const footY = p.y + TILE_H * 0.55;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(footX, footY);
+      ctx.scale(sx, sy);
+
+      if (sheet && sheet.ready && sheet.canvas) {
+        const drawSize = 78;
+        ctx.drawImage(
+          sheet.canvas,
+          frame * sheet.cellW,
+          dirRow * sheet.cellH,
+          sheet.cellW,
+          sheet.cellH,
+          -drawSize / 2,
+          -drawSize + 10,
+          drawSize,
+          drawSize
+        );
+      } else {
+        // Fallback cartoon Garfield
+        ctx.fillStyle = '#f97316';
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(0, -24, 18, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(-6, -30, 5.5, 0, Math.PI * 2);
+        ctx.arc(6, -30, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        ctx.arc(-5, -29, 2, 0, Math.PI * 2);
+        ctx.arc(5, -29, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function render(nowSec) {
+      ctx.fillStyle = '#0a0508';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      const shakeX = screenShake > 0 ? (Math.random() - 0.5) * 14 : 0;
+      const shakeY = screenShake > 0 ? (Math.random() - 0.5) * 14 : 0;
+      ctx.translate(canvas.width / 2 - camX + shakeX, canvas.height / 2 - camY + shakeY);
+
+      // 1. Isometric Dungeon Tiles
+      for (let ty = 0; ty < MAP_SIZE; ty++) {
+        for (let tx = 0; tx < MAP_SIZE; tx++) {
+          drawTile(tx, ty, dungeonMap[ty][tx], nowSec);
+        }
+      }
+
+      // 2. Lasagna Splat Decals & Shockwaves
+      splatDecals.forEach(d => {
+        const p = isoToScreen(d.x, d.y, d.z);
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.85, (d.life / d.maxLife) * 1.4);
+        ctx.fillStyle = '#b91c1c';
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + TILE_H * 0.5, d.r * 24, d.r * 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.ellipse(p.x - 6, p.y + TILE_H * 0.5 - 2, d.r * 13, d.r * 6.5, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      shockwaves.forEach(sw => {
+        const p = isoToScreen(sw.x, sw.y, sw.z);
+        const alpha = Math.max(0, 1 - sw.r / sw.maxR);
+        ctx.save();
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + TILE_H * 0.5, sw.r * 34, sw.r * 17, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // 3. Depth-sorted Entities
+      const drawList = [];
+
+      torches.forEach(t => {
+        drawList.push({
+          depth: t.x + t.y,
+          draw: () => {
+            const p = isoToScreen(t.x, t.y, 0);
+            const flick = 0.85 + 0.25 * Math.sin(nowSec * 14 + t.x);
+            const grad = ctx.createRadialGradient(p.x, p.y - 12, 4, p.x, p.y - 12, 85 * flick);
+            grad.addColorStop(0, 'rgba(251, 146, 60, 0.34)');
+            grad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y - 12, 85 * flick, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = '20px Inter';
+            ctx.textAlign = 'center';
+            ctx.fillText('🔥', p.x, p.y - 6);
+          }
+        });
+      });
+
+      mysteryBlocks.forEach(b => {
+        drawList.push({
+          depth: b.x + b.y,
+          draw: () => {
+            drawShadow(b.x, b.y, b.z, 16);
+            const p = isoToScreen(b.x, b.y, b.z + b.bump);
+            ctx.save();
+            ctx.fillStyle = b.used ? '#4b5563' : '#f59e0b';
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2;
+            ctx.fillRect(p.x - 16, p.y - 16, 32, 32);
+            ctx.strokeRect(p.x - 16, p.y - 16, 32, 32);
+            ctx.fillStyle = b.used ? '#9ca3af' : '#fef08a';
+            ctx.font = '900 18px Inter';
+            ctx.textAlign = 'center';
+            ctx.fillText(b.used ? '✓' : '?', p.x, p.y + 7);
+            ctx.restore();
+          }
+        });
+      });
+
+      lootDrops.forEach(l => {
+        drawList.push({
+          depth: l.x + l.y,
+          draw: () => {
+            const p = isoToScreen(l.x, l.y, l.z + Math.sin(l.bob) * 5);
+            ctx.save();
+            const grad = ctx.createLinearGradient(p.x, p.y + 12, p.x, p.y - 95);
+            grad.addColorStop(0, l.color);
+            grad.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = grad;
+            ctx.globalAlpha = 0.45;
+            ctx.fillRect(p.x - 7, p.y - 95, 14, 107);
+            ctx.globalAlpha = 1;
+            ctx.font = '22px Inter';
+            ctx.textAlign = 'center';
+            ctx.fillText(l.icon, p.x, p.y + 10);
+            ctx.restore();
+          }
+        });
+      });
+
+      afterimages.forEach(a => {
+        drawList.push({
+          depth: a.x + a.y - 0.05,
+          draw: () => {
+            drawGarfieldSprite(a.x, a.y, a.z, a.dirRow, a.frame, a.life * 1.9, 1, 1, a.sheet);
+          }
+        });
+      });
+
+      enemies.forEach(e => {
+        drawList.push({
+          depth: e.x + e.y,
+          draw: () => {
+            drawShadow(e.x, e.y, e.z, 17);
+            const p = isoToScreen(e.x, e.y, e.z);
+            ctx.save();
+            ctx.fillStyle = e.hitFlash > 0 ? '#fff' : e.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y - 4, 16, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = '24px Inter';
+            ctx.textAlign = 'center';
+            ctx.fillText(e.icon, p.x, p.y + 4);
+            // Mini HP bar
+            ctx.fillStyle = '#000';
+            ctx.fillRect(p.x - 18, p.y - 30, 36, 5);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(p.x - 17, p.y - 29, 34 * (e.hp / e.maxHp), 3);
+            ctx.restore();
+          }
+        });
+      });
+
+      if (boss && boss.hp > 0) {
+        drawList.push({
+          depth: boss.x + boss.y,
+          draw: () => {
+            drawShadow(boss.x, boss.y, boss.z, 34);
+            const p = isoToScreen(boss.x, boss.y, boss.z + Math.sin(nowSec * 3) * 6);
+            ctx.save();
+            ctx.fillStyle = boss.hitFlash > 0 ? '#fff' : '#7f1d1d';
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y - 18, 30, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.font = '42px Inter';
+            ctx.textAlign = 'center';
+            ctx.fillText('📅', p.x, p.y - 4);
+            ctx.fillStyle = '#fca5a5';
+            ctx.font = '800 11px Cinzel';
+            ctx.fillText('LORD MONDAY', p.x, p.y - 54);
+            ctx.restore();
+          }
+        });
+      }
+
+      // Player (Garfield)
+      drawList.push({
+        depth: player.x + player.y,
+        draw: () => {
+          drawShadow(player.x, player.y, player.z, 21);
+          const blink = player.invuln > 0 && Math.floor(nowSec * 16) % 2 === 0;
+          const active = getActiveSpriteAndFrame();
+          if (!blink) {
+            const slamLift = (active.state === 'slam' && active.frame <= 2) ? 6 : 0;
+            const idleBreath = (active.state === 'walk' && active.frame === 0 && Math.hypot(player.vx, player.vy) < 0.2)
+              ? Math.sin(nowSec * 4) * 0.03 : 0;
+            drawGarfieldSprite(
+              player.x, player.y, player.z + slamLift,
+              player.dirRow, active.frame, 1,
+              player.squashX * (1 - idleBreath),
+              player.squashY * (1 + idleBreath),
+              active.sheet
+            );
+          }
+          if (active.state === 'swipe' && active.frame >= 3 && active.frame <= 5) {
+            const p = isoToScreen(player.x, player.y, player.z + 22);
+            ctx.save();
+            ctx.translate(p.x, p.y + TILE_H * 0.5);
+            ctx.rotate(player.clawAngle);
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.arc(18, 0, 36, -0.95, 0.95);
+            ctx.stroke();
+            ctx.strokeStyle = '#fb923c';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(20, 0, 32, -0.8, 0.8);
+            ctx.stroke();
+            ctx.restore();
+          }
+          if (levelUpTimer > 0) {
+            const p = isoToScreen(player.x, player.y, player.z);
+            ctx.save();
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 4;
+            ctx.globalAlpha = Math.min(1, levelUpTimer);
+            ctx.beginPath();
+            ctx.ellipse(p.x, p.y + TILE_H * 0.5, 42, 21, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      });
+
+      drawList.sort((a, b) => a.depth - b.depth);
+      drawList.forEach(item => item.draw());
+
+      // Particles & Floating Texts
+      particles.forEach(pt => {
+        const p = isoToScreen(pt.x, pt.y, pt.z);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      floatingTexts.forEach(ft => {
+        const p = isoToScreen(ft.x, ft.y, ft.z);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+        ctx.font = '800 14px Inter';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#000';
+        ctx.fillText(ft.text, p.x + 1, p.y + 1);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, p.x, p.y);
+        ctx.restore();
+      });
+
+      ctx.restore();
+      updateHUD();
+    }
+
+    function updateHUD() {
+      const h = ReadModels.DungeonHUDView;
+      const inv = ReadModels.InventoryView;
+
+      document.getElementById('hp-fill').style.height = `${Math.max(0, (h.hp / h.maxHp) * 100)}%`;
+      document.getElementById('hp-text').textContent = `${Math.ceil(h.hp)}/${h.maxHp}`;
+      document.getElementById('mp-fill').style.height = `${Math.max(0, (h.mp / h.maxMp) * 100)}%`;
+      document.getElementById('mp-text').textContent = `${Math.floor(h.mp)}/${h.maxMp}`;
+      document.getElementById('xp-fill').style.width = `${Math.min(100, (h.xp / h.nextXp) * 100)}%`;
+      document.getElementById('lvl-text').textContent = `LVL ${h.lvl}`;
+      document.getElementById('atk-text').textContent = `ATK ${h.atk}`;
+      document.getElementById('lasagna-text').textContent = `🍝 ${inv.lasagna}`;
+      document.getElementById('combo-text').textContent = `STOMP x${h.combo}`;
+      document.getElementById('potion-text').textContent = String(inv.potions);
+
+      const setCd = (id, val) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (val > 0.05) {
+          el.style.display = 'flex';
+          el.textContent = val.toFixed(1);
+        } else {
+          el.style.display = 'none';
+        }
+      };
+      setCd('cd-claw', player.clawCd);
+      setCd('cd-nova', player.novaCd);
+      setCd('cd-dash', player.dashCd);
+
+      const bossWrap = document.getElementById('boss-bar-wrap');
+      if (boss && boss.active && boss.hp > 0) {
+        bossWrap.classList.add('active');
+        document.getElementById('boss-hp-fill').style.width = `${(boss.hp / boss.maxHp) * 100}%`;
+        document.getElementById('boss-hp-text').textContent = `${boss.hp} / ${boss.maxHp}`;
+      } else {
+        bossWrap.classList.remove('active');
+      }
+    }
+
+    /* =========================================================================
+       8. SESSION LIFECYCLE, INPUTS & INITIALIZATION
+       ========================================================================= */
+    function startGame() {
+      document.getElementById('title-overlay').classList.add('hidden');
+      document.getElementById('gameover-overlay').classList.add('hidden');
+      document.getElementById('victory-overlay').classList.add('hidden');
+
+      buildDungeon();
+      Object.assign(player, {
+        x: 3.5, y: 3.5, z: 0, vx: 0, vy: 0, vz: 0,
+        dirRow: 0, animFrame: 0, jumpsLeft: 2, grounded: true,
+        takeoffTimer: 0, landTimer: 0,
+        invuln: 0, clawCd: 0, swipeTimer: 0, swipeHitDone: false,
+        novaCd: 0, slamTimer: 0, slamImpactDone: false,
+        dashCd: 0, dashTimer: 0, moveTarget: null
+      });
+
+      const p0 = isoToScreen(player.x, player.y, 0);
+      camX = p0.x;
+      camY = p0.y;
+
+      EventStore.reset();
+      CommandHandler.dispatch('StartRun', { zone: 'The Monday Catacombs' });
+      showToast('⚔️ Slay Lord Monday in the South-East Throne Room!', 'rarity-legendary');
+    }
+
+    function showGameOverScreen() {
+      const v = ReadModels.VictoryView;
+      document.getElementById('gameover-stats').textContent =
+        `Level ${ReadModels.DungeonHUDView.lvl} • Enemies Defeated: ${v.enemiesDefeated} • Lasagna Collected: ${ReadModels.InventoryView.lasagna}`;
+      document.getElementById('gameover-overlay').classList.remove('hidden');
+    }
+
+    function showVictoryScreen() {
+      const v = ReadModels.VictoryView;
+      document.getElementById('victory-stats').textContent =
+        `Cleared in ${v.durationSec}s • Level ${ReadModels.DungeonHUDView.lvl} • Enemies Defeated: ${v.enemiesDefeated} • ? Blocks Smashed: ${v.blocksSmashed}`;
+      document.getElementById('victory-overlay').classList.remove('hidden');
+    }
+
+    function toggleEventModelModal() {
+      const modal = document.getElementById('em-modal');
+      const isHidden = modal.classList.toggle('hidden');
+      ReadModels.SessionView.paused = !isHidden;
+      updateEventModelUI();
+    }
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    function bindEvents() {
+      window.addEventListener('resize', resizeCanvas);
+
+      window.addEventListener('keydown', e => {
+        keys[e.code] = true;
+        if (e.code === 'KeyE') {
+          toggleEventModelModal();
+          return;
+        }
+        if (ReadModels.SessionView.status !== 'PLAYING' || ReadModels.SessionView.paused) return;
+        if (e.code === 'Space') { e.preventDefault(); doJump(); }
+        if (e.code === 'KeyJ') doClawSwipe();
+        if (e.code === 'KeyK') doLasagnaNova();
+        if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyL') doCoffeeDash();
+        if (e.code === 'KeyQ' || e.code === 'Digit1') doDrinkPotion();
+      });
+
+      window.addEventListener('keyup', e => {
+        keys[e.code] = false;
+      });
+
+      canvas.addEventListener('mousedown', e => {
+        if (ReadModels.SessionView.status !== 'PLAYING' || ReadModels.SessionView.paused) return;
+        if (e.button === 2) {
+          doLasagnaNova();
+          return;
+        }
+        const rect = canvas.getBoundingClientRect();
+        const sx = (e.clientX - rect.left) - canvas.width / 2 + camX;
+        const sy = (e.clientY - rect.top) - canvas.height / 2 + camY;
+        const iso = screenToIso(sx, sy);
+        if (Math.hypot(iso.x - player.x, iso.y - player.y) < 2.2) {
+          doClawSwipe();
+        } else {
+          player.moveTarget = { x: iso.x, y: iso.y };
+        }
+      });
+
+      canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+      // HUD & Overlay Buttons
+      document.getElementById('start-btn').addEventListener('click', startGame);
+      document.getElementById('retry-btn').addEventListener('click', startGame);
+      document.getElementById('play-again-btn').addEventListener('click', startGame);
+      document.getElementById('em-btn').addEventListener('click', toggleEventModelModal);
+      document.getElementById('em-close-btn').addEventListener('click', toggleEventModelModal);
+
+      document.getElementById('mute-btn').addEventListener('click', () => {
+        sfx.muted = !sfx.muted;
+        document.getElementById('mute-btn').textContent = sfx.muted ? '🔇 Muted' : '🔊 SFX';
+      });
+
+      // Skill Bar Buttons
+      document.getElementById('btn-claw').addEventListener('click', doClawSwipe);
+      document.getElementById('btn-nova').addEventListener('click', doLasagnaNova);
+      document.getElementById('btn-jump').addEventListener('click', doJump);
+      document.getElementById('btn-dash').addEventListener('click', doCoffeeDash);
+      document.getElementById('btn-potion').addEventListener('click', doDrinkPotion);
+
+      // Swap Sprite File Inputs (Walk, Jump, Swipe, Slam)
+      ['walk', 'jump', 'swipe', 'slam'].forEach(kind => {
+        const inputEl = document.getElementById(`${kind}-sprite-input`);
+        if (!inputEl) return;
+        inputEl.addEventListener('change', e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          handleSpriteFile(file, kind);
+          e.target.value = '';
+        });
+      });
+
+      // Title-Screen 2x2 Drag-and-Drop Sprite Loader + Click-to-Pick
+      const bindDropzone = (elId, kind, inputId) => {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.addEventListener('click', () => document.getElementById(inputId).click());
+        ['dragenter', 'dragover'].forEach(ev => el.addEventListener(ev, e => {
+          e.preventDefault();
+          e.stopPropagation();
+          el.classList.add('drag-over');
+        }));
+        ['dragleave', 'drop'].forEach(ev => el.addEventListener(ev, e => {
+          e.preventDefault();
+          e.stopPropagation();
+          el.classList.remove('drag-over');
+        }));
+        el.addEventListener('drop', e => {
+          if (e.dataTransfer && e.dataTransfer.files) assignDroppedFiles(e.dataTransfer.files, kind);
+        });
+      };
+      bindDropzone('drop-walk', 'walk', 'walk-sprite-input');
+      bindDropzone('drop-jump', 'jump', 'jump-sprite-input');
+      bindDropzone('drop-swipe', 'swipe', 'swipe-sprite-input');
+      bindDropzone('drop-slam', 'slam', 'slam-sprite-input');
+
+      // Whole Title Overlay multi-file drop
+      const titleOverlay = document.getElementById('title-overlay');
+      ['dragenter', 'dragover'].forEach(ev => titleOverlay.addEventListener(ev, e => {
+        e.preventDefault();
+      }));
+      titleOverlay.addEventListener('drop', e => {
+        e.preventDefault();
+        if (e.dataTransfer && e.dataTransfer.files) assignDroppedFiles(e.dataTransfer.files, null);
+      });
+
+      // Clear Cached Sprites Button
+      document.getElementById('clear-cache-btn').addEventListener('click', async () => {
+        await SpriteCache.clear();
+        Object.values(SPRITE_MAP).forEach(st => {
+          st.ready = false;
+          st.canvas = null;
+          st.status = '⏳';
+          st.source = 'none';
+        });
+        updateSpriteStatusUI();
+        loadSpriteFromSrc(WALK_SPRITE_URL, walkSprite, 'http', false);
+        loadSpriteFromSrc(JUMP_SPRITE_URL, jumpSprite, 'http', false);
+        loadSpriteFromSrc(SWIPE_SPRITE_URL, swipeSprite, 'http', false);
+        loadSpriteFromSrc(SLAM_SPRITE_URL, slamSprite, 'http', false);
+        showToast('🗑️ Cleared cached overrides & restored default sprites', 'rarity-common');
+      });
+    }
+
+    let lastTime = 0;
+    function gameLoop(ts) {
+      const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
+      lastTime = ts;
+      const nowSec = ts / 1000;
+
+      update(dt);
+      render(nowSec);
+      renderTitleSpritePreviews(nowSec);
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.onload = function () {
+      resizeCanvas();
+      buildDungeon();
+      bindEvents();
+      initSprites();
+      updateSpriteStatusUI();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
