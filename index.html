@@ -141,6 +141,13 @@
       color: #ffedd5;
     }
 
+    .hud-btn.gamepad-on {
+      background: linear-gradient(180deg, #164e34, #0a291b);
+      border-color: #4ade80;
+      color: #dcfce7;
+      box-shadow: 0 0 14px rgba(74, 222, 128, 0.3);
+    }
+
     #boss-bar-wrap {
       display: none;
       width: min(380px, 60vw);
@@ -731,7 +738,7 @@
   <div id="top-hud">
     <div class="gothic-panel">
       <div id="zone-title" class="gothic">THE MONDAY CATACOMBS</div>
-      <div id="zone-sub">WASD / Click: Move • Space: Jump / Stomp • J / Click: Claw Swipe • K / R-Click: Lasagna Slam • Shift: Coffee Dash • Q: Potion • E: Event Model</div>
+      <div id="zone-sub">WASD / Click: Move • Space: Jump / Stomp • J / Click: Claw Swipe • K / R-Click: Lasagna Slam • Shift: Coffee Dash • Q: Potion • E: Event Model • Gamepad Ready</div>
       <div id="sprite-status">Sprites: Walk ⏳ • Jump ⏳ • Swipe ⏳ • Slam ⏳</div>
     </div>
 
@@ -754,6 +761,7 @@
           <input id="slam-sprite-input" type="file" accept="image/*" style="display:none;" />
         </label>
         <button id="em-btn" class="hud-btn accent" type="button" title="Toggle Live Event Modeling Diagram (E)">📐 Event Model (<span id="em-btn-count">0</span>)</button>
+        <button id="gamepad-btn" class="hud-btn" type="button" title="Bluetooth / GameSir Controller status (click to toggle Standard / GameSir HID mapping)">🎮 Pad</button>
         <button id="mute-btn" class="hud-btn" type="button" title="Toggle Sound Effects">🔊 SFX</button>
       </div>
 
@@ -785,23 +793,23 @@
 
     <div id="center-bar">
       <div id="skills-strip">
-        <div id="btn-claw" class="skill-btn" title="Claw Swipe (J / Left-Click)">
-          <span class="skill-key">J</span>⚔️
+        <div id="btn-claw" class="skill-btn" title="Claw Swipe (J / Left-Click / X / RB)">
+          <span id="key-claw" class="skill-key">J</span>⚔️
           <div id="cd-claw" class="skill-cd"></div>
         </div>
-        <div id="btn-nova" class="skill-btn" title="Lasagna Slam AoE (K / Right-Click) - 25 MP">
-          <span class="skill-key">K</span>🍝
+        <div id="btn-nova" class="skill-btn" title="Lasagna Slam AoE (K / Right-Click / Y / RT) - 25 MP">
+          <span id="key-nova" class="skill-key">K</span>🍝
           <div id="cd-nova" class="skill-cd"></div>
         </div>
-        <div id="btn-jump" class="skill-btn" title="Jump / Double-Jump / Stomp (Space)">
-          <span class="skill-key">⎵</span>🦘
+        <div id="btn-jump" class="skill-btn" title="Jump / Double-Jump / Stomp (Space / A)">
+          <span id="key-jump" class="skill-key">⎵</span>🦘
         </div>
-        <div id="btn-dash" class="skill-btn" title="Coffee Dash (Shift / L) - 15 MP">
-          <span class="skill-key">⇧</span>☕
+        <div id="btn-dash" class="skill-btn" title="Coffee Dash (Shift / L / B / LT) - 15 MP">
+          <span id="key-dash" class="skill-key">⇧</span>☕
           <div id="cd-dash" class="skill-cd"></div>
         </div>
-        <div id="btn-potion" class="skill-btn" title="Drink Espresso Potion (Q / 1)">
-          <span class="skill-key">Q</span>🧪
+        <div id="btn-potion" class="skill-btn" title="Drink Espresso Potion (Q / 1 / LB)">
+          <span id="key-potion" class="skill-key">Q</span>🧪
           <span id="potion-text" class="skill-badge">3</span>
         </div>
       </div>
@@ -859,12 +867,12 @@
       </div>
 
       <div class="controls-grid">
-        <div class="ctrl-box"><span>WASD / Arrows / Click</span> — 8-Dir Isometric Move</div>
-        <div class="ctrl-box"><span>Space</span> — Jump, Double-Jump &amp; Head-Stomp</div>
-        <div class="ctrl-box"><span>J / Left-Click</span> — Claw Swipe Melee</div>
-        <div class="ctrl-box"><span>K / Right-Click</span> — Lasagna Slam (AoE Splat)</div>
-        <div class="ctrl-box"><span>Shift / L</span> — Coffee Dash (Afterimages)</div>
-        <div class="ctrl-box"><span>Q / 1</span> — Espresso Potion • <span>E</span> Event Model</div>
+        <div class="ctrl-box"><span>WASD / Arrows / L-Stick</span> — 8-Dir Isometric Move</div>
+        <div class="ctrl-box"><span>Space / A</span> — Jump, Double-Jump &amp; Head-Stomp</div>
+        <div class="ctrl-box"><span>J / Click / X / RB</span> — Claw Swipe Melee</div>
+        <div class="ctrl-box"><span>K / R-Click / Y / RT</span> — Lasagna Slam (AoE Splat)</div>
+        <div class="ctrl-box"><span>Shift / L / B / LT</span> — Coffee Dash (Afterimages)</div>
+        <div class="ctrl-box"><span>Q / LB</span> — Potion • <span>E / Select</span> — Event Model • <span>Start</span> — Play</div>
       </div>
 
       <button id="start-btn" class="primary-cta gothic" type="button">ENTER THE CATACOMBS</button>
@@ -1460,6 +1468,7 @@
         h.atk += 7;
         levelUpTimer = 1.8;
         sfx.levelUp();
+        GamepadController.rumble(220, 0.45, 0.55);
         showToast(`⭐ LEVEL UP! Garfield is now Level ${h.lvl}!`, 'rarity-rare');
         CommandHandler.dispatch('LevelUp', { newLevel: h.lvl, atk: h.atk });
       }
@@ -1605,6 +1614,298 @@
     };
 
     const keys = {};
+
+    /* =========================================================================
+       4B. BLUETOOTH / GAMESIR GAMEPAD CONTROLLER (HTML5 GAMEPAD API)
+       ========================================================================= */
+    const GamepadController = {
+      activeIndex: null,
+      connectedName: '',
+      layoutMode: 'auto', // 'auto' | 'standard' | 'hid'
+      prevPressed: {},
+      inputMode: 'keyboard',
+      moveX: 0,
+      moveY: 0,
+      aimX: 0,
+      aimY: 0,
+
+      getActiveGamepad() {
+        if (!navigator.getGamepads) return null;
+        const pads = Array.from(navigator.getGamepads()).filter(
+          gp => gp && gp.connected && gp.buttons && gp.buttons.length >= 8
+        );
+        if (!pads.length) return null;
+
+        for (const gp of pads) {
+          const hasBtn = gp.buttons.some(b => b && (b.pressed || b.value > 0.35));
+          const hasAxis = gp.axes && gp.axes.some((a, i) => i < 4 && Math.abs(a) > 0.25);
+          if (hasBtn || hasAxis) {
+            this.activeIndex = gp.index;
+            return gp;
+          }
+        }
+
+        if (this.activeIndex !== null) {
+          const existing = pads.find(gp => gp.index === this.activeIndex);
+          if (existing) return existing;
+        }
+
+        const preferred = pads.find(
+          gp => gp.mapping === 'standard' || /gamesir|xbox|wireless|controller|gamepad/i.test(gp.id || '')
+        ) || pads[0];
+        this.activeIndex = preferred.index;
+        return preferred;
+      },
+
+      resolveLayout(gp) {
+        if (this.layoutMode === 'standard' || this.layoutMode === 'hid') {
+          return this.layoutMode;
+        }
+        if (gp && gp.mapping === 'standard') return 'standard';
+        if (gp && /gamesir/i.test(gp.id || '') && gp.buttons.length >= 12) return 'hid';
+        return 'standard';
+      },
+
+      btn(gp, idx) {
+        const b = gp && gp.buttons && gp.buttons[idx];
+        return Boolean(b && (b.pressed || b.value > 0.35));
+      },
+
+      readStick(rawX, rawY, deadzone) {
+        const x = Number.isFinite(rawX) ? rawX : 0;
+        const y = Number.isFinite(rawY) ? rawY : 0;
+        const mag = Math.hypot(x, y);
+        if (mag <= deadzone) return { x: 0, y: 0 };
+        const scaled = Math.min(1, (mag - deadzone) / (1 - deadzone));
+        return { x: (x / mag) * scaled, y: (y / mag) * scaled };
+      },
+
+      readDpad(gp) {
+        let dx = 0;
+        let dy = 0;
+        if (this.btn(gp, 12)) dy -= 1;
+        if (this.btn(gp, 13)) dy += 1;
+        if (this.btn(gp, 14)) dx -= 1;
+        if (this.btn(gp, 15)) dx += 1;
+
+        if (gp.mapping !== 'standard' && gp.axes) {
+          if (gp.axes.length >= 8) {
+            const hx = gp.axes[6];
+            const hy = gp.axes[7];
+            if (Math.abs(hx) <= 1.05 && Math.abs(hx) > 0.5) dx += Math.sign(hx);
+            if (Math.abs(hy) <= 1.05 && Math.abs(hy) > 0.5) dy += Math.sign(hy);
+          }
+          if (gp.axes.length >= 10) {
+            const pov = gp.axes[9];
+            if (pov >= -1.05 && pov <= 1.05) {
+              const dirs = [
+                { v: -1.0, x: 0, y: -1 },
+                { v: -0.714, x: 1, y: -1 },
+                { v: -0.429, x: 1, y: 0 },
+                { v: -0.143, x: 1, y: 1 },
+                { v: 0.143, x: 0, y: 1 },
+                { v: 0.429, x: -1, y: 1 },
+                { v: 0.714, x: -1, y: 0 },
+                { v: 1.0, x: -1, y: -1 }
+              ];
+              let best = null;
+              let bestDiff = 0.14;
+              for (const d of dirs) {
+                const diff = Math.abs(pov - d.v);
+                if (diff < bestDiff) {
+                  bestDiff = diff;
+                  best = d;
+                }
+              }
+              if (best) {
+                dx += best.x;
+                dy += best.y;
+              }
+            }
+          }
+        }
+
+        dx = Math.max(-1, Math.min(1, dx));
+        dy = Math.max(-1, Math.min(1, dy));
+        if (dx !== 0 && dy !== 0) {
+          const inv = 1 / Math.SQRT2;
+          dx *= inv;
+          dy *= inv;
+        }
+        return { x: dx, y: dy };
+      },
+
+      readActions(gp, layout) {
+        if (layout === 'hid') {
+          return {
+            jump: this.btn(gp, 0),
+            dash: this.btn(gp, 1) || this.btn(gp, 8),
+            swipe: this.btn(gp, 3) || this.btn(gp, 7),
+            slam: this.btn(gp, 4) || this.btn(gp, 9),
+            potion: this.btn(gp, 6),
+            eventModel: this.btn(gp, 10),
+            start: this.btn(gp, 11),
+            back: this.btn(gp, 1)
+          };
+        }
+        return {
+          jump: this.btn(gp, 0),
+          dash: this.btn(gp, 1) || this.btn(gp, 6),
+          swipe: this.btn(gp, 2) || this.btn(gp, 5),
+          slam: this.btn(gp, 3) || this.btn(gp, 7),
+          potion: this.btn(gp, 4),
+          eventModel: this.btn(gp, 8),
+          start: this.btn(gp, 9),
+          back: this.btn(gp, 1)
+        };
+      },
+
+      setInputMode(mode) {
+        if (this.inputMode === mode) return;
+        this.inputMode = mode;
+        const map = mode === 'gamepad'
+          ? { 'key-claw': 'X', 'key-nova': 'Y', 'key-jump': 'A', 'key-dash': 'B', 'key-potion': 'LB' }
+          : { 'key-claw': 'J', 'key-nova': 'K', 'key-jump': '⎵', 'key-dash': '⇧', 'key-potion': 'Q' };
+        Object.entries(map).forEach(([id, label]) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = label;
+        });
+      },
+
+      updateUI(gp) {
+        const btnEl = document.getElementById('gamepad-btn');
+        if (!btnEl) return;
+        if (gp) {
+          const layout = this.resolveLayout(gp);
+          btnEl.classList.add('gamepad-on');
+          btnEl.textContent = layout === 'hid' ? '🎮 GameSir HID' : '🎮 Pad Ready';
+          btnEl.title = `${gp.id} (${layout.toUpperCase()}) — Click to toggle Standard / GameSir HID mapping`;
+        } else {
+          btnEl.classList.remove('gamepad-on');
+          btnEl.textContent = '🎮 Pad';
+          btnEl.title = 'Bluetooth / GameSir Controller status (click to toggle Standard / GameSir HID mapping)';
+        }
+      },
+
+      rumble(durationMs = 80, weak = 0.3, strong = 0.2) {
+        const gp = this.getActiveGamepad();
+        const act = gp && gp.vibrationActuator;
+        if (!act || typeof act.playEffect !== 'function') return;
+        try {
+          act.playEffect('dual-rumble', {
+            startDelay: 0,
+            duration: durationMs,
+            weakMagnitude: weak,
+            strongMagnitude: strong
+          }).catch(() => {});
+        } catch (_) {}
+      },
+
+      toggleLayout() {
+        const gp = this.getActiveGamepad();
+        if (!gp) {
+          showToast('🎮 Press any button on your Bluetooth GameSir controller to connect!', 'rarity-common');
+          return;
+        }
+        const current = this.resolveLayout(gp);
+        this.layoutMode = current === 'standard' ? 'hid' : 'standard';
+        this.updateUI(gp);
+        const label = this.layoutMode === 'hid'
+          ? '🎮 Layout: GameSir HID (A=Jump, X=Swipe, Y=Slam, B=Dash)'
+          : '🎮 Layout: Standard XInput (A=Jump, X=Swipe, Y=Slam, B=Dash)';
+        showToast(label, 'rarity-magic');
+      },
+
+      poll() {
+        const gp = this.getActiveGamepad();
+        if (!gp) {
+          if (this.connectedName) {
+            this.connectedName = '';
+            this.activeIndex = null;
+            this.prevPressed = {};
+            this.moveX = 0;
+            this.moveY = 0;
+            this.aimX = 0;
+            this.aimY = 0;
+            this.updateUI(null);
+            this.setInputMode('keyboard');
+            showToast('🎮 Controller disconnected', 'rarity-common');
+          }
+          return;
+        }
+
+        if (this.connectedName !== gp.id) {
+          this.connectedName = gp.id;
+          this.updateUI(gp);
+          showToast(`🎮 Controller Connected: ${gp.id.split('(')[0].trim()}`, 'rarity-magic');
+        }
+
+        const layout = this.resolveLayout(gp);
+        const stick = this.readStick(gp.axes[0], gp.axes[1], 0.18);
+        const dpad = this.readDpad(gp);
+        let mx = stick.x + dpad.x;
+        let my = stick.y + dpad.y;
+        const mMag = Math.hypot(mx, my);
+        if (mMag > 1) {
+          mx /= mMag;
+          my /= mMag;
+        }
+        this.moveX = mx;
+        this.moveY = my;
+
+        const aim = this.readStick(gp.axes[2], gp.axes[3], 0.35);
+        this.aimX = aim.x;
+        this.aimY = aim.y;
+
+        const actions = this.readActions(gp, layout);
+        const justPressed = {};
+        let anyButton = false;
+        Object.keys(actions).forEach(k => {
+          const cur = actions[k];
+          if (cur) anyButton = true;
+          justPressed[k] = cur && !this.prevPressed[k];
+          this.prevPressed[k] = cur;
+        });
+
+        if (anyButton || Math.hypot(mx, my) > 0.15 || Math.hypot(aim.x, aim.y) > 0.35) {
+          this.setInputMode('gamepad');
+          sfx.ensure();
+        }
+
+        const emModal = document.getElementById('em-modal');
+        const emOpen = emModal && !emModal.classList.contains('hidden');
+        if (emOpen || ReadModels.SessionView.paused) {
+          if (justPressed.eventModel || justPressed.start || justPressed.back) {
+            toggleEventModelModal();
+          }
+          return;
+        }
+
+        if (ReadModels.SessionView.status !== 'PLAYING') {
+          if (justPressed.jump || justPressed.start) {
+            startGame();
+            return;
+          }
+          if (justPressed.eventModel) {
+            toggleEventModelModal();
+            return;
+          }
+          return;
+        }
+
+        if (justPressed.eventModel || justPressed.start) {
+          toggleEventModelModal();
+          return;
+        }
+        if (justPressed.jump) doJump();
+        if (justPressed.swipe || (actions.swipe && player.clawCd <= 0 && player.slamTimer <= 0)) {
+          doClawSwipe();
+        }
+        if (justPressed.slam) doLasagnaNova();
+        if (justPressed.dash) doCoffeeDash();
+        if (justPressed.potion) doDrinkPotion();
+      }
+    };
 
     function isoToScreen(wx, wy, wz = 0) {
       return {
@@ -1842,7 +2143,10 @@
         damageBoss(dmg, 'ClawSwipe');
       }
 
-      if (hitAny) screenShake = Math.max(screenShake, 0.12);
+      if (hitAny) {
+        screenShake = Math.max(screenShake, 0.12);
+        GamepadController.rumble(55, 0.35, 0.15);
+      }
     }
 
     function doLasagnaNova() {
@@ -1863,6 +2167,7 @@
     function executeLasagnaSlamImpact() {
       sfx.slam();
       screenShake = 0.3;
+      GamepadController.rumble(180, 0.65, 0.85);
       const floorZ = getFloorZ(player.x, player.y);
       shockwaves.push({ x: player.x, y: player.y, z: floorZ + 6, r: 0.4, maxR: 4.4, friendly: true, color: '#f97316' });
       splatDecals.push({ x: player.x, y: player.y, z: floorZ, life: 4.5, maxLife: 4.5, r: 2.3 });
@@ -1942,6 +2247,7 @@
       if (boss.hp <= 0) {
         sfx.victory();
         screenShake = 0.45;
+        GamepadController.rumble(220, 0.45, 0.55);
         spawnParticles(boss.x, boss.y, boss.z + 30, '#fde047', 35);
         CommandHandler.dispatch('DefeatMondayBoss', { boss: 'Lord Monday' });
       }
@@ -1955,6 +2261,7 @@
       player.invuln = 0.75;
       screenShake = 0.2;
       sfx.hurt();
+      GamepadController.rumble(140, 0.5, 0.7);
       spawnFloatingText(player.x, player.y, player.z + 52, `-${dmg}`, '#ef4444');
       if (h.hp <= 0) {
         ReadModels.SessionView.status = 'GAMEOVER';
@@ -2019,16 +2326,28 @@
       if (keys['KeyA'] || keys['ArrowLeft']) sxIn -= 1;
       if (keys['KeyD'] || keys['ArrowRight']) sxIn += 1;
 
-      const moveMult = player.slamTimer > 0 ? 0.2 : (player.swipeTimer > 0 ? 0.6 : 1);
+      let inputMag = 0;
       if (sxIn !== 0 || syIn !== 0) {
-        player.moveTarget = null;
         const len = Math.hypot(sxIn, syIn);
         sxIn /= len;
         syIn /= len;
+        inputMag = 1;
+      } else {
+        const gpMag = Math.hypot(GamepadController.moveX, GamepadController.moveY);
+        if (gpMag > 0.01) {
+          sxIn = GamepadController.moveX / gpMag;
+          syIn = GamepadController.moveY / gpMag;
+          inputMag = Math.min(1, gpMag);
+        }
+      }
+
+      const moveMult = player.slamTimer > 0 ? 0.2 : (player.swipeTimer > 0 ? 0.6 : 1);
+      if (inputMag > 0) {
+        player.moveTarget = null;
         const wxDir = sxIn + syIn;
         const wyDir = syIn - sxIn;
         const wLen = Math.hypot(wxDir, wyDir) || 1;
-        const spd = h.speed * (player.dashTimer > 0 ? 2.4 : 1) * moveMult;
+        const spd = h.speed * inputMag * (player.dashTimer > 0 ? 2.4 : 1) * moveMult;
         player.vx = (wxDir / wLen) * spd;
         player.vy = (wyDir / wLen) * spd;
       } else if (player.moveTarget) {
@@ -2056,20 +2375,31 @@
       // Compute screen-space direction for 8-row sprite orientation
       const screenVx = (player.vx - player.vy) * (TILE_W / 2);
       const screenVy = (player.vx + player.vy) * (TILE_H / 2);
-      if (Math.hypot(screenVx, screenVy) > 8) {
+      const isMoving = Math.hypot(screenVx, screenVy) > 8;
+      if (isMoving) {
         const ang = Math.atan2(screenVy, screenVx);
         player.clawAngle = ang;
         // Row mapping: 0=S, 1=SW, 2=W, 3=NW, 4=N, 5=NE, 6=E, 7=SE
         const shifted = ((ang - Math.PI / 2) + Math.PI * 2) % (Math.PI * 2);
         player.dirRow = Math.round(shifted / (Math.PI / 4)) % 8;
 
-        player.animTimer += dt * 11;
+        player.animTimer += dt * 11 * Math.max(0.45, inputMag || 1);
         if (player.animTimer >= 1) {
           player.animTimer -= 1;
           player.animFrame = (player.animFrame + 1) % 8;
         }
       } else {
         player.animFrame = 0;
+      }
+
+      // Twin-stick right-stick aiming for claw swipe & facing
+      if (Math.hypot(GamepadController.aimX, GamepadController.aimY) > 0.35) {
+        const aimAng = Math.atan2(GamepadController.aimY, GamepadController.aimX);
+        player.clawAngle = aimAng;
+        if (!isMoving || player.swipeTimer > 0) {
+          const shifted = ((aimAng - Math.PI / 2) + Math.PI * 2) % (Math.PI * 2);
+          player.dirRow = Math.round(shifted / (Math.PI / 4)) % 8;
+        }
       }
 
       // Horizontal movement with wall & raised-ledge collision
@@ -2126,6 +2456,7 @@
             b.bump = 12;
             player.vz = -60;
             sfx.blockSmash();
+            GamepadController.rumble(65, 0.4, 0.2);
             CommandHandler.dispatch('SmashBlock', { blockId: b.id });
             spawnParticles(b.x, b.y, b.z + 12, '#fde047', 16);
             spawnLoot(b.x, b.y, b.z + 16, true);
@@ -2167,6 +2498,7 @@
             player.squashX = 1.25;
             player.squashY = 0.78;
             sfx.stomp();
+            GamepadController.rumble(65, 0.4, 0.2);
             damageEnemy(e, Math.round(h.atk * 1.45), 'JumpAndStomp');
           } else if (Math.abs(player.z - e.z) < 22 && e.atkCd <= 0) {
             e.atkCd = 1.1;
@@ -2203,6 +2535,7 @@
               player.vz = 420;
               player.jumpsLeft = 2;
               sfx.stomp();
+              GamepadController.rumble(65, 0.4, 0.2);
               damageBoss(Math.round(h.atk * 1.5), 'JumpAndStomp');
             } else if (player.z < 24 && boss.atkCd <= 0) {
               boss.atkCd = 1.2;
@@ -2735,6 +3068,7 @@
 
       window.addEventListener('keydown', e => {
         keys[e.code] = true;
+        GamepadController.setInputMode('keyboard');
         if (e.code === 'KeyE') {
           toggleEventModelModal();
           return;
@@ -2776,6 +3110,30 @@
       document.getElementById('play-again-btn').addEventListener('click', startGame);
       document.getElementById('em-btn').addEventListener('click', toggleEventModelModal);
       document.getElementById('em-close-btn').addEventListener('click', toggleEventModelModal);
+      document.getElementById('gamepad-btn').addEventListener('click', () => GamepadController.toggleLayout());
+
+      window.addEventListener('gamepadconnected', e => {
+        GamepadController.activeIndex = e.gamepad.index;
+        GamepadController.connectedName = e.gamepad.id;
+        GamepadController.updateUI(e.gamepad);
+        showToast(`🎮 Controller Connected: ${e.gamepad.id.split('(')[0].trim()}`, 'rarity-magic');
+      });
+
+      window.addEventListener('gamepaddisconnected', () => {
+        const active = GamepadController.getActiveGamepad();
+        if (!active) {
+          GamepadController.connectedName = '';
+          GamepadController.activeIndex = null;
+          GamepadController.prevPressed = {};
+          GamepadController.moveX = 0;
+          GamepadController.moveY = 0;
+          GamepadController.aimX = 0;
+          GamepadController.aimY = 0;
+          GamepadController.updateUI(null);
+          GamepadController.setInputMode('keyboard');
+          showToast('🎮 Controller disconnected', 'rarity-common');
+        }
+      });
 
       document.getElementById('mute-btn').addEventListener('click', () => {
         sfx.muted = !sfx.muted;
@@ -2859,6 +3217,7 @@
       lastTime = ts;
       const nowSec = ts / 1000;
 
+      GamepadController.poll();
       update(dt);
       render(nowSec);
       renderTitleSpritePreviews(nowSec);
