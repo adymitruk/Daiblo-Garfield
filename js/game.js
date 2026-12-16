@@ -871,11 +871,20 @@ function update(dt) {
     syIn /= len;
     inputMag = 1;
   } else {
-    const gpMag = Math.hypot(GamepadController.moveX, GamepadController.moveY);
-    if (gpMag > 0.01) {
-      sxIn = GamepadController.moveX / gpMag;
-      syIn = GamepadController.moveY / gpMag;
-      inputMag = Math.min(1, gpMag);
+    const touchMag = (typeof TouchControls !== 'undefined' && TouchControls.enabled)
+      ? Math.hypot(TouchControls.moveX, TouchControls.moveY)
+      : 0;
+    if (touchMag > 0.01) {
+      sxIn = TouchControls.moveX / touchMag;
+      syIn = TouchControls.moveY / touchMag;
+      inputMag = Math.min(1, touchMag);
+    } else {
+      const gpMag = Math.hypot(GamepadController.moveX, GamepadController.moveY);
+      if (gpMag > 0.01) {
+        sxIn = GamepadController.moveX / gpMag;
+        syIn = GamepadController.moveY / gpMag;
+        inputMag = Math.min(1, gpMag);
+      }
     }
   }
 
@@ -1760,6 +1769,8 @@ function updateHUD() {
   } else {
     bossWrap.classList.remove('active');
   }
+
+  if (typeof TouchControls !== 'undefined') TouchControls.syncHUD();
 }
 
 /* =========================================================================
@@ -1828,6 +1839,7 @@ function bindEvents() {
   });
 
   canvas.addEventListener('mousedown', e => {
+    if (typeof TouchControls !== 'undefined' && (TouchControls.enabled || TouchControls.recentlyTouched())) return;
     if (ReadModels.SessionView.status !== 'PLAYING' || ReadModels.SessionView.paused) return;
     if (e.button === 2) {
       doLasagnaNova();
@@ -1964,6 +1976,7 @@ function gameLoop(ts) {
   const nowSec = ts / 1000;
 
   GamepadController.poll(dt);
+  if (typeof TouchControls !== 'undefined') TouchControls.poll();
   update(dt);
   render(nowSec);
   renderTitleSpritePreviews(nowSec);
@@ -1977,6 +1990,7 @@ window.onload = function () {
   currentRoom = currentDungeon.rooms[0];
   renderMinimap();
   bindEvents();
+  if (typeof TouchControls !== 'undefined') TouchControls.init();
   initSprites();
   updateSpriteStatusUI();
   requestAnimationFrame(gameLoop);

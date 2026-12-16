@@ -23,6 +23,9 @@ An isometric Diablo-style ARPG × Super Mario platformer across **4 comic eras �
   - `event-model.emd.md` models 5 workflows, 4 UI swimlanes, and 5 service swimlanes, validated with 0 Information Correctness issues via `emd` (`analyze_board`).
 - **Bluetooth / GameSir Controller Support:**
   - Full HTML5 Gamepad API support (Standard XInput & GameSir HID toggle via `🎮 Pad`), analog left stick, D-Pad / POV-hat, right-stick aiming, dual-rumble haptics, and modal navigation.
+- **Mobile Browser Detection & Multi-Touch Controls:**
+  - Automatically detects phones, tablets (including iPadOS), and coarse-pointer touch browsers, enabling an analog left-thumb virtual joystick and right-thumb action cluster (`Swipe`, `Jump`, `Slam`, `Dash`, `Potion`).
+  - Includes a manual `📱 Touch` HUD toggle for hybrid touchscreen laptops and responsive portrait/landscape safe-area layouts.
 
 ## Controls
 

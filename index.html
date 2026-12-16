@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Garfield: Sanctuary of Lasagna — 1980–1998 Roguelite Edition</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -24,6 +24,7 @@
       box-sizing: border-box;
       user-select: none;
       -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
     html, body {
@@ -31,7 +32,10 @@
       padding: 0;
       width: 100%;
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
+      overscroll-behavior: none;
+      -webkit-touch-callout: none;
       background: var(--bg-dark);
       color: var(--text-main);
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
@@ -160,6 +164,13 @@
       border-color: #4ade80;
       color: #dcfce7;
       box-shadow: 0 0 14px rgba(74, 222, 128, 0.3);
+    }
+
+    .hud-btn.touch-on {
+      background: linear-gradient(180deg, #7c2d12, #431407);
+      border-color: #fb923c;
+      color: #ffedd5;
+      box-shadow: 0 0 14px rgba(249, 115, 22, 0.35);
     }
 
     #minimap-wrap {
@@ -428,6 +439,8 @@
       padding: 14px;
       z-index: 50;
       overflow-y: auto;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
     }
 
     .overlay.hidden { display: none; }
@@ -676,6 +689,7 @@
       width: min(1180px, 98vw); max-height: 92vh; background: #140c11;
       border: 2px solid var(--gold); border-radius: 16px; padding: 16px;
       display: flex; flex-direction: column; gap: 12px; overflow: hidden;
+      touch-action: pan-y; -webkit-overflow-scrolling: touch;
     }
 
     #em-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -721,6 +735,226 @@
     }
     .log-entry { padding: 3px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
 
+    /* ==================== MOBILE VIRTUAL TOUCH CONTROLS ==================== */
+    #touch-controls {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    #touch-controls.hidden {
+      display: none;
+    }
+
+    #touch-joy-zone {
+      position: fixed;
+      left: max(12px, env(safe-area-inset-left));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      width: 156px;
+      height: 156px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    #touch-joy-base {
+      width: 122px;
+      height: 122px;
+      border-radius: 50%;
+      background: radial-gradient(circle at center, rgba(230, 184, 92, 0.12), rgba(14, 7, 10, 0.62));
+      border: 2px solid rgba(230, 184, 92, 0.55);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    #touch-joy-knob {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fde047, #ea580c 70%, #7c2d12);
+      border: 2px solid #fef08a;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.75);
+      transform: translate(0px, 0px);
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    #touch-actions {
+      position: fixed;
+      right: max(12px, env(safe-area-inset-right));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      width: 174px;
+      height: 170px;
+      pointer-events: none;
+    }
+
+    .touch-btn {
+      position: absolute;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, rgba(56, 30, 41, 0.92), rgba(18, 9, 13, 0.92));
+      border: 2px solid var(--gold);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      line-height: 1;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72), inset 0 0 10px rgba(230, 184, 92, 0.14);
+      pointer-events: auto;
+      touch-action: none;
+      overflow: hidden;
+      transition: transform 0.06s ease, filter 0.06s ease;
+    }
+
+    .touch-btn.pressed {
+      transform: scale(0.9);
+      filter: brightness(1.3);
+      border-color: #fde047;
+    }
+
+    .touch-btn-lbl {
+      font-size: 0.54rem;
+      font-weight: 800;
+      color: #fde68a;
+      letter-spacing: 0.04em;
+      margin-top: 2px;
+      text-shadow: 0 1px 2px #000;
+    }
+
+    #touch-btn-claw {
+      width: 68px;
+      height: 68px;
+      right: 4px;
+      bottom: 6px;
+      font-size: 1.55rem;
+      border-color: #fb923c;
+      background: radial-gradient(circle at 35% 30%, rgba(154, 52, 18, 0.92), rgba(42, 14, 10, 0.94));
+    }
+
+    #touch-btn-jump {
+      width: 60px;
+      height: 60px;
+      right: 78px;
+      bottom: 4px;
+    }
+
+    #touch-btn-nova {
+      width: 56px;
+      height: 56px;
+      right: 12px;
+      bottom: 84px;
+    }
+
+    #touch-btn-dash {
+      width: 52px;
+      height: 52px;
+      right: 78px;
+      bottom: 74px;
+    }
+
+    #touch-btn-potion {
+      width: 48px;
+      height: 48px;
+      right: 126px;
+      bottom: 118px;
+      font-size: 1.1rem;
+    }
+
+    .touch-cd {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      color: #fde047;
+      font-size: 0.76rem;
+      font-weight: 800;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .touch-badge {
+      position: absolute;
+      bottom: 3px;
+      right: 6px;
+      font-size: 0.65rem;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 1px 3px #000;
+    }
+
+    body.mobile-mode .desktop-only-btn {
+      display: none !important;
+    }
+
+    body.mobile-mode #skills-strip {
+      display: none;
+    }
+
+    body.mobile-mode .gothic-panel {
+      max-width: 54vw;
+      padding: 6px 9px;
+    }
+
+    body.mobile-mode #zone-title {
+      font-size: 0.78rem;
+    }
+
+    body.mobile-mode #story-quote-bar {
+      font-size: 0.68rem;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    body.mobile-mode .hud-meta-row {
+      display: none;
+    }
+
+    body.mobile-mode .hud-btn {
+      padding: 5px 8px;
+      font-size: 0.68rem;
+    }
+
+    body.mobile-mode .globe-wrap {
+      width: 50px;
+      height: 50px;
+      border-width: 2px;
+    }
+
+    body.mobile-mode .globe-label {
+      font-size: 0.64rem;
+    }
+
+    body.mobile-mode #center-bar {
+      padding: 6px 9px;
+      gap: 4px;
+    }
+
+    body.mobile-mode #stats-row {
+      font-size: 0.65rem;
+      gap: 7px;
+    }
+
+    @media (max-width: 559px) {
+      body.mobile-mode #bottom-hud {
+        bottom: calc(174px + env(safe-area-inset-bottom));
+        gap: 6px;
+      }
+      body.mobile-mode #top-hud {
+        top: max(6px, env(safe-area-inset-top));
+        left: 8px;
+        right: 8px;
+      }
+    }
+
     @media (max-width: 720px) {
       .controls-grid, #perk-choices-grid, #shop-upgrades-grid { grid-template-columns: 1fr; }
       .globe-wrap { width: 62px; height: 62px; }
@@ -744,19 +978,19 @@
 
     <div id="top-right-col">
       <div id="top-buttons">
-        <label class="hud-btn" title="Load 8x8 Garfield Walk/Idle sprite sheet">
+        <label class="hud-btn desktop-only-btn" title="Load 8x8 Garfield Walk/Idle sprite sheet">
           🐾 Walk
           <input id="walk-sprite-input" type="file" accept="image/*" style="display:none;" />
         </label>
-        <label class="hud-btn" title="Load 8x8 Garfield Jump sprite sheet">
+        <label class="hud-btn desktop-only-btn" title="Load 8x8 Garfield Jump sprite sheet">
           🦘 Jump
           <input id="jump-sprite-input" type="file" accept="image/*" style="display:none;" />
         </label>
-        <label class="hud-btn" title="Load 8x8 Garfield Claw Swipe sprite sheet">
+        <label class="hud-btn desktop-only-btn" title="Load 8x8 Garfield Claw Swipe sprite sheet">
           ⚔️ Swipe
           <input id="swipe-sprite-input" type="file" accept="image/*" style="display:none;" />
         </label>
-        <label class="hud-btn" title="Load 8x8 Garfield Lasagna Slam sprite sheet">
+        <label class="hud-btn desktop-only-btn" title="Load 8x8 Garfield Lasagna Slam sprite sheet">
           🍝 Slam
           <input id="slam-sprite-input" type="file" accept="image/*" style="display:none;" />
         </label>
@@ -764,6 +998,7 @@
         <button id="em-btn" class="hud-btn accent" type="button" title="Toggle Live Event Log (E)">📐 Events (<span id="em-btn-count">0</span>)</button>
         <a id="emd-external-btn" class="hud-btn emd-ext" href="https://eventmodeling.ai/emd/?url=https%3A%2F%2Fraw.githubusercontent.com%2Fadymitruk%2FDaiblo-Garfield%2Fmain%2Fevent-model.emd.md" target="_blank" rel="noopener" title="Open the full 5-Workflow Event Model in eventmodeling.ai/emd">🌐 eventmodeling.ai/emd ↗</a>
         <button id="gamepad-btn" class="hud-btn" type="button" title="Bluetooth / GameSir Controller status (click to toggle Standard / GameSir HID mapping)">🎮 Pad</button>
+        <button id="touch-toggle-btn" class="hud-btn" type="button" title="Toggle on-screen mobile virtual touch controls">📱 Touch</button>
         <button id="mute-btn" class="hud-btn" type="button" title="Toggle Sound Effects">🔊 SFX</button>
       </div>
 
@@ -838,6 +1073,37 @@
         <span id="mp-text">100/100</span>
         <span class="globe-sub">NAP MP</span>
       </div>
+    </div>
+  </div>
+
+  <!-- MOBILE MULTI-TOUCH VIRTUAL CONTROLS -->
+  <div id="touch-controls" class="hidden">
+    <div id="touch-joy-zone" aria-label="Movement Joystick">
+      <div id="touch-joy-base">
+        <div id="touch-joy-knob"></div>
+      </div>
+    </div>
+
+    <div id="touch-actions" aria-label="Action Buttons">
+      <button id="touch-btn-potion" class="touch-btn" type="button" aria-label="Espresso Potion">
+        🧪<span class="touch-btn-lbl">POTION</span>
+        <span id="touch-potion-count" class="touch-badge">3</span>
+      </button>
+      <button id="touch-btn-dash" class="touch-btn" type="button" aria-label="Coffee Dash">
+        ☕<span class="touch-btn-lbl">DASH</span>
+        <div id="tcd-dash" class="touch-cd"></div>
+      </button>
+      <button id="touch-btn-nova" class="touch-btn" type="button" aria-label="Lasagna Slam">
+        🍝<span class="touch-btn-lbl">SLAM</span>
+        <div id="tcd-nova" class="touch-cd"></div>
+      </button>
+      <button id="touch-btn-jump" class="touch-btn" type="button" aria-label="Jump">
+        🦘<span class="touch-btn-lbl">JUMP</span>
+      </button>
+      <button id="touch-btn-claw" class="touch-btn" type="button" aria-label="Claw Swipe">
+        ⚔️<span class="touch-btn-lbl">SWIPE</span>
+        <div id="tcd-claw" class="touch-cd"></div>
+      </button>
     </div>
   </div>
 
@@ -1029,6 +1295,7 @@
   <script src="js/story-and-dungeons.js"></script>
   <script src="js/event-store.js"></script>
   <script src="js/gamepad.js"></script>
+  <script src="js/touch-controls.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>
