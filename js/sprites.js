@@ -18,6 +18,9 @@ const SPRITE_MAP = {
   slam: slamSprite
 };
 
+const LASAGNA_SPLAT_URL = 'sprites/lasagna-splat.jpg?v=1';
+const lasagnaSplatSprite = { ready: false, status: '⏳', source: 'http', canvas: null, cellW: 0, cellH: 0, cols: 2, rows: 2 };
+
 const CHAR_SPRITE_DEFS = {
   // Common enemy 8x8 isometric matrices
   imp:        { url: 'sprites/enemy-imp.jpg?v=2',        cols: 8, rows: 8 },
@@ -367,10 +370,34 @@ async function initSprites() {
   if (cachedSlam) loadSpriteFromSrc(URL.createObjectURL(cachedSlam), slamSprite, 'idb', true);
   else loadSpriteFromSrc(SLAM_SPRITE_URL, slamSprite, 'http', false);
 
-  // Load all 8 comic strip character 4x4 sheets
+  // Load all comic character sheets + 2x2 lasagna splatter sheet
   Object.entries(CHAR_SPRITE_URLS).forEach(([key, url]) => {
     loadSpriteFromSrc(url, CHAR_SPRITES[key], 'http', false);
   });
+  loadSpriteFromSrc(LASAGNA_SPLAT_URL, lasagnaSplatSprite, 'http', false);
+}
+
+function drawLasagnaSplatSprite(ctx, variantIdx, centerX, centerY, drawW, drawH, flipX = false) {
+  if (!lasagnaSplatSprite.ready || !lasagnaSplatSprite.canvas) return false;
+  const idx = ((variantIdx | 0) % 4 + 4) % 4;
+  const col = idx % 2;
+  const row = Math.floor(idx / 2);
+  ctx.save();
+  ctx.translate(centerX, centerY);
+  if (flipX) ctx.scale(-1, 1);
+  ctx.drawImage(
+    lasagnaSplatSprite.canvas,
+    col * lasagnaSplatSprite.cellW,
+    row * lasagnaSplatSprite.cellH,
+    lasagnaSplatSprite.cellW,
+    lasagnaSplatSprite.cellH,
+    -drawW / 2,
+    -drawH / 2,
+    drawW,
+    drawH
+  );
+  ctx.restore();
+  return true;
 }
 
 function getCharacterRowFromScreenVec(sx, sy, rows = 8) {

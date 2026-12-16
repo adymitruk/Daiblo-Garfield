@@ -295,6 +295,33 @@ function spawnParticles(x, y, z, color, count = 10) {
   }
 }
 
+function spawnLasagnaParticles(x, y, z) {
+  const specs = [
+    { count: 14, shape: 'drop', color: '#dc2626', minS: 3.5, maxS: 7.0, minSpd: 2.2, maxSpd: 5.4, minVz: 130, maxVz: 270 },
+    { count: 9,  shape: 'noodle', color: '#fde047', minS: 5.5, maxS: 9.0, minSpd: 1.8, maxSpd: 4.5, minVz: 150, maxVz: 290 },
+    { count: 8,  shape: 'cheese', color: '#fffbeb', minS: 3.5, maxS: 6.2, minSpd: 1.5, maxSpd: 4.0, minVz: 120, maxVz: 230 },
+    { count: 7,  shape: 'drop', color: '#7c2d12', minS: 2.8, maxS: 4.6, minSpd: 2.0, maxSpd: 4.8, minVz: 140, maxVz: 240 }
+  ];
+  specs.forEach(sp => {
+    for (let i = 0; i < sp.count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = sp.minSpd + Math.random() * (sp.maxSpd - sp.minSpd);
+      particles.push({
+        x, y, z,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        vz: sp.minVz + Math.random() * (sp.maxVz - sp.minVz),
+        color: sp.color,
+        shape: sp.shape,
+        size: sp.minS + Math.random() * (sp.maxS - sp.minS),
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 14,
+        life: 0.52 + Math.random() * 0.38
+      });
+    }
+  });
+}
+
 function spawnLoot(x, y, z, guaranteedRare = false) {
   if (!currentRoom) return;
   const roll = Math.random();
@@ -630,12 +657,21 @@ function executeLasagnaSlamImpact() {
   const h = ReadModels.DungeonHUDView;
   const radius = 4.4 + (h.slamRadiusBonus || 0);
   const floorZ = getFloorZ(player.x, player.y);
-  shockwaves.push({ x: player.x, y: player.y, z: floorZ + 6, r: 0.4, maxR: radius, friendly: true, color: '#f97316' });
-  currentRoom.splatDecals.push({ x: player.x, y: player.y, z: floorZ, life: 4.5, maxLife: 4.5, r: 2.3 });
+  shockwaves.push({ x: player.x, y: player.y, z: floorZ + 6, r: 0.4, maxR: radius, friendly: true, color: '#dc2626', style: 'splat' });
+  currentRoom.splatDecals.push({
+    x: player.x,
+    y: player.y,
+    z: floorZ,
+    life: 6.5,
+    maxLife: 6.5,
+    r: 2.6 + (h.slamRadiusBonus || 0) * 0.35,
+    variant: Math.floor(Math.random() * 4),
+    flipX: Math.random() < 0.5,
+    seed: Math.random() * 1000,
+    sfxWord: Math.random() < 0.5 ? 'SPLUT!' : 'SPLAT!'
+  });
 
-  spawnParticles(player.x, player.y, player.z + 16, '#dc2626', 14);
-  spawnParticles(player.x, player.y, player.z + 18, '#fde047', 12);
-  spawnParticles(player.x, player.y, player.z + 14, '#fb923c', 10);
+  spawnLasagnaParticles(player.x, player.y, player.z + 14);
 
   const dmg = Math.round(h.atk * 1.85 * (h.slamMult || 1));
   currentRoom.enemies.forEach(e => {
@@ -1241,6 +1277,7 @@ function update(dt) {
     p.y += p.vy * dt;
     p.vz -= 520 * dt;
     p.z = Math.max(0, p.z + p.vz * dt);
+    if (p.vrot) p.rot += p.vrot * dt;
     if (p.life <= 0) particles.splice(i, 1);
   }
   for (let i = shockwaves.length - 1; i >= 0; i--) {
@@ -1400,6 +1437,121 @@ function drawGarfieldSprite(wx, wy, wz, dirRow, frame, alpha = 1, sx = 1, sy = 1
   ctx.restore();
 }
 
+function drawComicLasagnaFallback(ctx, cx, cy, rx, ry, seed = 0) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Scalloped crimson marinara splash arms with bold comic ink outline
+  ctx.fillStyle = '#c81e1e';
+  ctx.strokeStyle = '#111827';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  const lobes = 24;
+  for (let i = 0; i <= lobes; i++) {
+    const a = (i / lobes) * Math.PI * 2;
+    const arm = 0.72 + 0.34 * Math.sin(a * 5 + seed) + 0.16 * Math.cos(a * 9 - seed * 0.7);
+    const px = Math.cos(a) * rx * arm;
+    const py = Math.sin(a) * ry * arm;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Satellite teardrop droplets
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2 + seed * 0.31;
+    const dist = 1.08 + ((k * 37) % 10) * 0.025;
+    const dx = Math.cos(a) * rx * dist;
+    const dy = Math.sin(a) * ry * dist;
+    ctx.beginPath();
+    ctx.ellipse(dx, dy, 4.5, 2.6, a, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Wavy ruffled yellow lasagna noodle strips
+  ctx.fillStyle = '#fde047';
+  for (let n = -1; n <= 1; n++) {
+    ctx.save();
+    ctx.rotate(n * 0.42 + (seed % 0.6) - 0.3);
+    ctx.beginPath();
+    ctx.roundRect(-rx * 0.48, n * ry * 0.18 - 4, rx * 0.96, 8, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Gooey cream-yellow melted mozzarella & beef chunks
+  ctx.fillStyle = '#fef3c7';
+  [[-0.22, -0.1, 11], [0.24, 0.08, 9], [0.02, -0.22, 8]].forEach(([ox, oy, sz]) => {
+    ctx.beginPath();
+    ctx.ellipse(ox * rx, oy * ry, sz, sz * 0.55, ox, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+  ctx.fillStyle = '#7c2d12';
+  [[-0.32, 0.12], [0.15, -0.15], [0.34, -0.04], [-0.08, 0.22]].forEach(([ox, oy]) => {
+    ctx.beginPath();
+    ctx.arc(ox * rx, oy * ry, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  ctx.restore();
+}
+
+function drawSplatShockwave(ctx, p, sw) {
+  const cy = p.y + TILE_H * 0.5;
+  const rx = sw.r * 34;
+  const ry = sw.r * 17;
+  const alpha = Math.max(0, 1 - sw.r / sw.maxR);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = '#111827';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  const pts = 24;
+  for (let i = 0; i <= pts; i++) {
+    const a = (i / pts) * Math.PI * 2;
+    const jag = i % 2 === 0 ? 1.08 : 0.9;
+    const x = p.x + Math.cos(a) * rx * jag;
+    const y = cy + Math.sin(a) * ry * jag;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.stroke();
+
+  ctx.strokeStyle = sw.color;
+  ctx.lineWidth = 3.2;
+  ctx.stroke();
+
+  // Outward ink splatter burst ticks
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2 + 0.15;
+    const x0 = p.x + Math.cos(a) * rx * 1.05;
+    const y0 = cy + Math.sin(a) * ry * 1.05;
+    const x1 = p.x + Math.cos(a) * (rx * 1.2 + 12);
+    const y1 = cy + Math.sin(a) * (ry * 1.2 + 6);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x1, y1, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function render(nowSec) {
   ctx.fillStyle = '#0a0508';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1442,21 +1594,63 @@ function render(nowSec) {
   // 3. Lasagna Splats & Shockwaves
   currentRoom.splatDecals.forEach(d => {
     const p = isoToScreen(d.x, d.y, d.z);
+    const cy = p.y + TILE_H * 0.5;
+    const age = d.maxLife - d.life;
+    const pop = age < 0.08
+      ? (0.45 + (age / 0.08) * 0.65)
+      : (age < 0.16 ? (1.10 - ((age - 0.08) / 0.08) * 0.10) : 1.0);
+    const fade = Math.min(0.96, d.life / 1.2);
+    const drawW = d.r * 78 * pop;
+    const drawH = d.r * 58 * pop;
+
     ctx.save();
-    ctx.globalAlpha = Math.min(0.85, (d.life / d.maxLife) * 1.4);
-    ctx.fillStyle = '#b91c1c';
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y + TILE_H * 0.5, d.r * 24, d.r * 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath();
-    ctx.ellipse(p.x - 6, p.y + TILE_H * 0.5 - 2, d.r * 13, d.r * 6.5, 0.2, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.globalAlpha = fade;
+    const drawn = typeof drawLasagnaSplatSprite === 'function'
+      && drawLasagnaSplatSprite(ctx, d.variant || 0, p.x, cy, drawW, drawH, Boolean(d.flipX));
+    if (!drawn) {
+      drawComicLasagnaFallback(ctx, p.x, cy, d.r * 34 * pop, d.r * 18 * pop, d.seed || 0);
+    }
+
+    // Comic-strip radial impact ink burst lines + "SPLUT!" pop during first 0.45s
+    if (age < 0.45) {
+      const burstAlpha = (1 - age / 0.45) * fade;
+      ctx.globalAlpha = burstAlpha;
+      const spread = 1 + age * 1.4;
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + (d.seed || 0) * 0.1;
+        const r0 = d.r * 26 * spread;
+        const r1 = r0 + 18;
+        ctx.strokeStyle = '#111827';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(p.x + Math.cos(a) * r0, cy + Math.sin(a) * r0 * 0.55);
+        ctx.lineTo(p.x + Math.cos(a) * r1, cy + Math.sin(a) * r1 * 0.55);
+        ctx.stroke();
+        ctx.strokeStyle = i % 2 === 0 ? '#dc2626' : '#fde047';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.save();
+      ctx.translate(p.x, cy - 26 - age * 46);
+      ctx.rotate(-0.12);
+      ctx.font = '900 18px Cinzel, Impact, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#111827';
+      ctx.strokeText(d.sfxWord || 'SPLUT!', 0, 0);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(d.sfxWord || 'SPLUT!', 0, 0);
+      ctx.restore();
+    }
     ctx.restore();
   });
 
   shockwaves.forEach(sw => {
     const p = isoToScreen(sw.x, sw.y, sw.z);
+    if (sw.style === 'splat') {
+      drawSplatShockwave(ctx, p, sw);
+      return;
+    }
     ctx.save();
     ctx.strokeStyle = sw.color;
     ctx.globalAlpha = Math.max(0, 1 - sw.r / sw.maxR);
@@ -1696,10 +1890,47 @@ function render(nowSec) {
 
   particles.forEach(pt => {
     const p = isoToScreen(pt.x, pt.y, pt.z);
+    if (!pt.shape) {
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(pt.rot || 0);
     ctx.fillStyle = pt.color;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, pt.size, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 1.6;
+    if (pt.shape === 'noodle') {
+      const w = pt.size * 1.45;
+      const h = pt.size * 0.55;
+      ctx.beginPath();
+      ctx.moveTo(-w, -h);
+      ctx.quadraticCurveTo(-w * 0.3, h, 0, -h * 0.4);
+      ctx.quadraticCurveTo(w * 0.3, -h * 1.3, w, h * 0.6);
+      ctx.lineTo(w, h * 1.3);
+      ctx.quadraticCurveTo(w * 0.3, -h * 0.5, 0, h * 0.4);
+      ctx.quadraticCurveTo(-w * 0.3, h * 1.7, -w, -h * 0.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (pt.shape === 'cheese') {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, pt.size * 1.05, pt.size * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(-pt.size * 0.9, 0);
+      ctx.quadraticCurveTo(0, -pt.size * 0.95, pt.size * 1.1, 0);
+      ctx.quadraticCurveTo(0, pt.size * 0.95, -pt.size * 0.9, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
   });
 
   floatingTexts.forEach(ft => {
