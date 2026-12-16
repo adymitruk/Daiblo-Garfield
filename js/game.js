@@ -1032,6 +1032,9 @@ function update(dt) {
     const dx = player.x - e.x;
     const dy = player.y - e.y;
     const dist = Math.hypot(dx, dy);
+    const eSheet = e.charKey ? CHAR_SPRITES[e.charKey] : null;
+    const eRows = eSheet ? eSheet.rows : 8;
+    const eCols = eSheet ? eSheet.cols : 8;
 
     if (dist < 11.5 && dist > 0.65) {
       const moveFactor = (e.ranged && dist < 4.5) ? 0.35 : 1.0;
@@ -1044,13 +1047,14 @@ function update(dt) {
 
       const svx = (vx - vy) * (TILE_W / 2);
       const svy = (vx + vy) * (TILE_H / 2);
-      e.facingRow = getCharacterRowFromScreenVec(svx, svy);
-      e.animTimer += dt * 7;
+      e.facingRow = getCharacterRowFromScreenVec(svx, svy, eRows);
+      e.animTimer += dt * (eCols >= 8 ? 9.5 : 6.5);
     }
 
     if (e.ranged && dist < 9.5 && dist > 1.8 && e.projCd <= 0) {
       e.projCd = Math.max(1.25, 2.5 - currentLevelIdx * 0.25);
       e.attackAnimTimer = 0.32;
+      e.facingRow = getCharacterRowFromScreenVec((dx - dy) * (TILE_W / 2), (dx + dy) * (TILE_H / 2), eRows);
       const spd = 4.6 + currentLevelIdx * 0.55;
       enemyProjectiles.push({
         x: e.x, y: e.y, z: e.z + 18,
@@ -1088,19 +1092,23 @@ function update(dt) {
     if (boss.active) {
       const dx = player.x - boss.x;
       const dy = player.y - boss.y;
+      const bSheet = CHAR_SPRITES[boss.charKey];
+      const bRows = bSheet ? bSheet.rows : 8;
+      const bCols = bSheet ? bSheet.cols : 8;
       if (bDist > 1.45) {
         const vx = (dx / bDist) * boss.speed;
         const vy = (dy / bDist) * boss.speed;
         boss.x += vx * dt;
         boss.y += vy * dt;
-        boss.facingRow = getCharacterRowFromScreenVec((vx - vy) * 34, (vx + vy) * 17);
-        boss.animTimer += dt * 7;
+        boss.facingRow = getCharacterRowFromScreenVec((vx - vy) * (TILE_W / 2), (vx + vy) * (TILE_H / 2), bRows);
+        boss.animTimer += dt * (bCols >= 8 ? 9 : 6.5);
       }
 
       boss.projCd -= dt;
       if (boss.projCd <= 0) {
         boss.projCd = Math.max(1.2, 2.2 - currentLevelIdx * 0.22);
         boss.attackAnimTimer = 0.35;
+        boss.facingRow = getCharacterRowFromScreenVec((dx - dy) * (TILE_W / 2), (dx + dy) * (TILE_H / 2), bRows);
         const spd = 5.2 + currentLevelIdx * 0.6;
         const baseAng = Math.atan2(dy, dx);
         [-0.22, 0, 0.22].forEach(offset => {
@@ -1554,11 +1562,18 @@ function render(nowSec) {
     drawList.push({
       depth: e.x + e.y,
       draw: () => {
-        drawShadow(e.x, e.y, e.z, e.isElite ? 22 : 17);
+        drawShadow(e.x, e.y, e.z, e.isElite ? 23 : 18);
         const p = isoToScreen(e.x, e.y, e.z);
-        if (e.charKey && CHAR_SPRITES[e.charKey] && CHAR_SPRITES[e.charKey].ready) {
-          const col = e.attackAnimTimer > 0 ? 3 : (1 + (Math.floor(e.animTimer) % 2));
-          drawCharacterSprite(ctx, e.charKey, p.x, p.y + TILE_H * 0.55, e.facingRow, col, e.isElite ? 74 : 62, 1, e.hitFlash > 0);
+        const sheet = e.charKey ? CHAR_SPRITES[e.charKey] : null;
+        const drawSz = e.drawSize || (e.isElite ? 76 : 64);
+        if (sheet && sheet.ready) {
+          const cols = sheet.cols || 4;
+          const col = cols >= 8
+            ? (Math.floor(e.animTimer) % cols)
+            : (e.attackAnimTimer > 0 ? 3 : (1 + (Math.floor(e.animTimer) % 2)));
+          const sx = e.attackAnimTimer > 0 ? 1.16 : (e.hitFlash > 0 ? 1.12 : 1);
+          const sy = e.attackAnimTimer > 0 ? 0.88 : (e.hitFlash > 0 ? 0.90 : 1);
+          drawCharacterSprite(ctx, e.charKey, p.x, p.y + TILE_H * 0.55, e.facingRow, col, drawSz, 1, e.hitFlash > 0, sx, sy);
         } else {
           ctx.save();
           ctx.fillStyle = e.hitFlash > 0 ? '#fff' : e.color;
@@ -1570,16 +1585,17 @@ function render(nowSec) {
           ctx.fillText(e.icon, p.x, p.y + 4);
           ctx.restore();
         }
+        const barY = p.y - Math.round(drawSz * 0.78);
         ctx.save();
         ctx.fillStyle = '#000';
-        ctx.fillRect(p.x - 20, p.y - 44, 40, 5);
+        ctx.fillRect(p.x - 20, barY, 40, 5);
         ctx.fillStyle = e.isElite ? '#f97316' : '#ef4444';
-        ctx.fillRect(p.x - 19, p.y - 43, 38 * Math.max(0, e.hp / e.maxHp), 3);
+        ctx.fillRect(p.x - 19, barY + 1, 38 * Math.max(0, e.hp / e.maxHp), 3);
         if (e.isElite) {
           ctx.font = '700 10px Inter';
           ctx.textAlign = 'center';
           ctx.fillStyle = '#fde047';
-          ctx.fillText(e.name, p.x, p.y - 50);
+          ctx.fillText(e.name, p.x, barY - 6);
         }
         ctx.restore();
       }
@@ -1593,13 +1609,19 @@ function render(nowSec) {
       draw: () => {
         drawShadow(boss.x, boss.y, boss.z, 34);
         const p = isoToScreen(boss.x, boss.y, boss.z + Math.sin(nowSec * 3) * 5);
-        const col = boss.attackAnimTimer > 0 ? 3 : (1 + (Math.floor(boss.animTimer) % 2));
-        drawCharacterSprite(ctx, boss.charKey, p.x, p.y + TILE_H * 0.6, boss.facingRow, col, 96, 1, boss.hitFlash > 0);
+        const bSheet = CHAR_SPRITES[boss.charKey];
+        const bCols = bSheet ? (bSheet.cols || 4) : 4;
+        const col = bCols >= 8
+          ? (Math.floor(boss.animTimer) % bCols)
+          : (boss.attackAnimTimer > 0 ? 3 : (1 + (Math.floor(boss.animTimer) % 2)));
+        const sx = boss.attackAnimTimer > 0 ? 1.14 : (boss.hitFlash > 0 ? 1.1 : 1);
+        const sy = boss.attackAnimTimer > 0 ? 0.90 : (boss.hitFlash > 0 ? 0.92 : 1);
+        drawCharacterSprite(ctx, boss.charKey, p.x, p.y + TILE_H * 0.6, boss.facingRow, col, 100, 1, boss.hitFlash > 0, sx, sy);
         ctx.save();
         ctx.fillStyle = '#fca5a5';
         ctx.font = '800 11px Cinzel';
         ctx.textAlign = 'center';
-        ctx.fillText(boss.name.toUpperCase(), p.x, p.y - 68);
+        ctx.fillText(boss.name.toUpperCase(), p.x, p.y - 74);
         ctx.restore();
       }
     });

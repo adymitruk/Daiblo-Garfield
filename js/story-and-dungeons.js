@@ -255,16 +255,16 @@ const LEVELS = [
 ];
 
 const ENEMY_SPECS = {
-  imp: { name: 'Alarm Clock Imp', baseHp: 58, speed: 2.35, xp: 28, coins: 12, dmg: 12, color: '#ef4444', icon: '⏰', ranged: false },
-  scale: { name: 'Talking Scale', baseHp: 74, speed: 2.0, xp: 34, coins: 16, dmg: 14, color: '#f59e0b', icon: '⚖️', ranged: false },
-  spider: { name: 'Ceiling Spider', baseHp: 64, speed: 2.85, xp: 32, coins: 14, dmg: 13, color: '#a855f7', icon: '🕷️', ranged: false },
-  raisin: { name: 'Raisin Gremlin', baseHp: 95, speed: 2.2, xp: 40, coins: 18, dmg: 16, color: '#7c3aed', icon: '🍇', ranged: true, projColor: '#a855f7', projIcon: '🍇' },
-  skeleton: { name: 'Skeletal Monday', baseHp: 112, speed: 1.95, xp: 45, coins: 22, dmg: 17, color: '#cbd5e1', icon: '💀', ranged: false },
-  binky: { name: 'Binky the Clown', charKey: 'binky', baseHp: 240, speed: 2.15, xp: 95, coins: 48, dmg: 18, color: '#fb923c', ranged: true, projColor: '#fde047', projIcon: '🥧', isElite: true },
-  mailman: { name: 'Herman Post', charKey: 'mailman', baseHp: 220, speed: 2.35, xp: 90, coins: 45, dmg: 18, color: '#38bdf8', ranged: true, projColor: '#d97706', projIcon: '📦', isElite: true },
-  nermal: { name: 'Nermal', charKey: 'nermal', baseHp: 205, speed: 2.65, xp: 85, coins: 44, dmg: 16, color: '#94a3b8', ranged: true, projColor: '#f472b6', projIcon: '✨', isElite: true },
-  jon: { name: 'Jon Arbuckle', charKey: 'jon', baseHp: 320, speed: 2.05, xp: 140, coins: 70, dmg: 20, color: '#60a5fa', ranged: true, projColor: '#4ade80', projIcon: '🥦', isElite: true },
-  liz: { name: 'Dr. Liz Wilson', charKey: 'liz', baseHp: 380, speed: 2.25, xp: 165, coins: 85, dmg: 22, color: '#2dd4bf', ranged: true, projColor: '#ef4444', projIcon: '🌡️', isElite: true }
+  imp:      { name: 'Alarm Clock Imp', charKey: 'imp',      drawSize: 64, baseHp: 58,  speed: 2.35, xp: 28,  coins: 12, dmg: 12, color: '#ef4444', icon: '⏰', ranged: false },
+  scale:    { name: 'Talking Scale',   charKey: 'scale',    drawSize: 68, baseHp: 74,  speed: 2.0,  xp: 34,  coins: 16, dmg: 14, color: '#f59e0b', icon: '⚖️', ranged: false },
+  spider:   { name: 'Ceiling Spider',  charKey: 'spider',   drawSize: 62, baseHp: 64,  speed: 2.85, xp: 32,  coins: 14, dmg: 13, color: '#a855f7', icon: '🕷️', ranged: false },
+  raisin:   { name: 'Raisin Gremlin',  charKey: 'raisin',   drawSize: 58, baseHp: 95,  speed: 2.2,  xp: 40,  coins: 18, dmg: 16, color: '#7c3aed', icon: '🍇', ranged: true, projColor: '#a855f7', projIcon: '🍇' },
+  skeleton: { name: 'Skeletal Monday', charKey: 'skeleton', drawSize: 74, baseHp: 112, speed: 1.95, xp: 45,  coins: 22, dmg: 17, color: '#cbd5e1', icon: '💀', ranged: false },
+  binky:    { name: 'Binky the Clown', charKey: 'binky',    drawSize: 80, baseHp: 240, speed: 2.15, xp: 95,  coins: 48, dmg: 18, color: '#fb923c', ranged: true, projColor: '#fde047', projIcon: '🥧', isElite: true },
+  mailman:  { name: 'Herman Post',     charKey: 'mailman',  drawSize: 78, baseHp: 220, speed: 2.35, xp: 90,  coins: 45, dmg: 18, color: '#38bdf8', ranged: true, projColor: '#d97706', projIcon: '📦', isElite: true },
+  nermal:   { name: 'Nermal',          charKey: 'nermal',   drawSize: 64, baseHp: 205, speed: 2.65, xp: 85,  coins: 44, dmg: 16, color: '#94a3b8', ranged: true, projColor: '#f472b6', projIcon: '✨', isElite: true },
+  jon:      { name: 'Jon Arbuckle',    charKey: 'jon',      drawSize: 82, baseHp: 320, speed: 2.05, xp: 140, coins: 70, dmg: 20, color: '#60a5fa', ranged: true, projColor: '#4ade80', projIcon: '🥦', isElite: true },
+  liz:      { name: 'Dr. Liz Wilson',  charKey: 'liz',      drawSize: 78, baseHp: 380, speed: 2.25, xp: 165, coins: 85, dmg: 22, color: '#2dd4bf', ranged: true, projColor: '#ef4444', projIcon: '🌡️', isElite: true }
 };
 
 function makeDungeonEnemy(type, x, y, levelIdx, dungeonIdx, roomIdx, roomMap) {
@@ -280,6 +280,7 @@ function makeDungeonEnemy(type, x, y, levelIdx, dungeonIdx, roomIdx, roomMap) {
     type,
     name: s.name,
     charKey: s.charKey || null,
+    drawSize: s.drawSize || (s.isElite ? 76 : 64),
     icon: s.icon || '😈',
     color: s.color,
     isElite: Boolean(s.isElite),

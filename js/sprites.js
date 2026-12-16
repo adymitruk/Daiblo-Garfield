@@ -18,20 +18,32 @@ const SPRITE_MAP = {
   slam: slamSprite
 };
 
-const CHAR_SPRITE_URLS = {
-  odie: 'sprites/char-odie.jpg',
-  nermal: 'sprites/char-nermal.jpg',
-  jon: 'sprites/char-jon.jpg',
-  binky: 'sprites/char-binky.jpg',
-  mailman: 'sprites/char-mailman.jpg',
-  liz: 'sprites/char-liz.jpg',
-  arlene: 'sprites/char-arlene.jpg',
-  lordMonday: 'sprites/char-lord-monday.jpg'
+const CHAR_SPRITE_DEFS = {
+  // Common enemy 8x8 isometric matrices
+  imp:        { url: 'sprites/enemy-imp.jpg?v=2',        cols: 8, rows: 8 },
+  scale:      { url: 'sprites/enemy-scale.jpg?v=2',      cols: 8, rows: 8 },
+  spider:     { url: 'sprites/enemy-spider.jpg?v=2',     cols: 8, rows: 8 },
+  raisin:     { url: 'sprites/enemy-raisin.jpg?v=2',     cols: 8, rows: 8 },
+  skeleton:   { url: 'sprites/enemy-skeleton.jpg?v=2',   cols: 8, rows: 8 },
+  // Combat mini-boss & boss 8x8 isometric matrices
+  nermal:     { url: 'sprites/char-nermal.jpg?v=2',      cols: 8, rows: 8 },
+  binky:      { url: 'sprites/char-binky.jpg?v=2',       cols: 8, rows: 8 },
+  mailman:    { url: 'sprites/char-mailman.jpg?v=2',     cols: 8, rows: 8 },
+  jon:        { url: 'sprites/char-jon.jpg?v=2',         cols: 8, rows: 8 },
+  liz:        { url: 'sprites/char-liz.jpg?v=2',         cols: 8, rows: 8 },
+  lordMonday: { url: 'sprites/char-lord-monday.jpg?v=2', cols: 8, rows: 8 },
+  // Friendly room cameos (4x4)
+  odie:       { url: 'sprites/char-odie.jpg',            cols: 4, rows: 4 },
+  arlene:     { url: 'sprites/char-arlene.jpg',          cols: 4, rows: 4 }
 };
 
+const CHAR_SPRITE_URLS = Object.fromEntries(
+  Object.entries(CHAR_SPRITE_DEFS).map(([k, d]) => [k, d.url])
+);
+
 const CHAR_SPRITES = {};
-Object.keys(CHAR_SPRITE_URLS).forEach(k => {
-  CHAR_SPRITES[k] = { ready: false, status: '⏳', source: 'http', canvas: null, cellW: 0, cellH: 0, cols: 4, rows: 4 };
+Object.entries(CHAR_SPRITE_DEFS).forEach(([k, def]) => {
+  CHAR_SPRITES[k] = { ready: false, status: '⏳', source: 'http', canvas: null, cellW: 0, cellH: 0, cols: def.cols, rows: def.rows };
 });
 
 const SpriteCache = {
@@ -165,7 +177,7 @@ function processSpriteSheet(img, targetState) {
     }
 
     const data = imgData.data;
-    const tol = 44;
+    const tol = 34;
     const cellW = Math.floor(w / cols);
     const cellH = Math.floor(h / rows);
 
@@ -180,10 +192,13 @@ function processSpriteSheet(img, targetState) {
         const x1 = (col === cols - 1 ? w : x0 + cellW) - 1;
         const y1 = (row === rows - 1 ? h : y0 + cellH) - 1;
 
-        const cornerIdx = (y0 * w + x0) * 4;
-        const bgR = data[cornerIdx];
-        const bgG = data[cornerIdx + 1];
-        const bgB = data[cornerIdx + 2];
+        const cTL = (y0 * w + x0) * 4;
+        const cTR = (y0 * w + x1) * 4;
+        const cBL = (y1 * w + x0) * 4;
+        const cBR = (y1 * w + x1) * 4;
+        const bgR = Math.round((data[cTL] + data[cTR] + data[cBL] + data[cBR]) / 4);
+        const bgG = Math.round((data[cTL + 1] + data[cTR + 1] + data[cBL + 1] + data[cBR + 1]) / 4);
+        const bgB = Math.round((data[cTL + 2] + data[cTR + 2] + data[cBL + 2] + data[cBR + 2]) / 4);
 
         const isBg = (idx) => {
           const dr = Math.abs(data[idx] - bgR);
@@ -358,27 +373,39 @@ async function initSprites() {
   });
 }
 
-function getCharacterRowFromScreenVec(sx, sy) {
+function getCharacterRowFromScreenVec(sx, sy, rows = 8) {
+  if (rows === 8) {
+    // Exact 8-way isometric row mapping matching garfield-walk.jpg:
+    // 0=S, 1=SW, 2=W, 3=NW, 4=N, 5=NE, 6=E, 7=SE
+    const ang = Math.atan2(sy, sx);
+    const shifted = ((ang - Math.PI / 2) + Math.PI * 2) % (Math.PI * 2);
+    return Math.round(shifted / (Math.PI / 4)) % 8;
+  }
   if (Math.abs(sx) >= Math.abs(sy)) {
     return sx < 0 ? 1 : 3; // 1 = West/Left, 3 = East/Right
   }
   return sy < 0 ? 2 : 0;   // 2 = North/Back, 0 = South/Front
 }
 
-function drawCharacterSprite(ctx, charKey, footX, footY, row, col, drawSize = 70, alpha = 1, hitFlash = false) {
+function drawCharacterSprite(ctx, charKey, footX, footY, row, col, drawSize = 70, alpha = 1, hitFlash = false, scaleX = 1, scaleY = 1) {
   const sheet = CHAR_SPRITES[charKey];
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.translate(footX, footY);
+  if (scaleX !== 1 || scaleY !== 1) {
+    ctx.scale(scaleX, scaleY);
+  }
 
   if (sheet && sheet.ready && sheet.canvas) {
+    const safeRow = Math.max(0, Math.min((sheet.rows || 4) - 1, row | 0));
+    const safeCol = Math.max(0, Math.min((sheet.cols || 4) - 1, col | 0));
     if (hitFlash) {
       ctx.filter = 'brightness(2.2) contrast(1.2)';
     }
     ctx.drawImage(
       sheet.canvas,
-      col * sheet.cellW,
-      row * sheet.cellH,
+      safeCol * sheet.cellW,
+      safeRow * sheet.cellH,
       sheet.cellW,
       sheet.cellH,
       -drawSize / 2,
@@ -422,8 +449,9 @@ function renderTitleSpritePreviews(nowSec) {
     if (jc && CHAR_SPRITES.jon && CHAR_SPRITES.jon.ready) {
       const jctx = jc.getContext('2d');
       jctx.clearRect(0, 0, jc.width, jc.height);
-      const col = Math.floor(nowSec * 4) % 4;
       const sh = CHAR_SPRITES.jon;
+      const cols = sh.cols || 4;
+      const col = Math.floor(nowSec * (cols >= 8 ? 8 : 4)) % cols;
       jctx.drawImage(sh.canvas, col * sh.cellW, 0, sh.cellW, sh.cellH, 2, 2, jc.width - 4, jc.height - 4);
     }
   }
