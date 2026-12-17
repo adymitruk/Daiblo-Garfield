@@ -1,4 +1,4 @@
-const CACHE_NAME = 'diablo-garfield-v6';
+const CACHE_NAME = 'diablo-garfield-v7';
 
 const CORE_ASSETS = [
   './',

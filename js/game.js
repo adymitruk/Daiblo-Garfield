@@ -892,18 +892,28 @@ function findNearestInteractable() {
 }
 
 function openNpcDialog(npc) {
-  if (!npc || typeof DialogQuestSystem === 'undefined') return;
-  DialogQuestSystem.startDialog(npc, currentRoom, {
-    onQuestAccepted: (q) => {
-      sfx.loot();
-      showToast(`📜 Accepted Quest: ${q.title}`, 'rarity-rare');
-    },
-    onQuestCompleted: (q) => {
-      sfx.doorUnlock();
-      grantCombatXP(q.xpReward || 100, true);
-      showToast(`🔓 Completed: ${q.title}!`, 'rarity-legendary');
-    }
-  });
+  if (!npc || typeof DialogQuestSystem === 'undefined' || npc._openingDialog) return;
+  npc._openingDialog = true;
+  npc.hopUntil = performance.now() + 260;
+  sfx.coin();
+  spawnParticles(npc.x, npc.y, 44, '#fde047', 12);
+  spawnFloatingText(npc.x, npc.y, 66, '💬', '#fde047');
+
+  setTimeout(() => {
+    npc._openingDialog = false;
+    if (ReadModels.SessionView.status !== 'PLAYING') return;
+    DialogQuestSystem.startDialog(npc, currentRoom, {
+      onQuestAccepted: (q) => {
+        sfx.loot();
+        showToast(`📜 Accepted Quest: ${q.title}`, 'rarity-rare');
+      },
+      onQuestCompleted: (q) => {
+        sfx.doorUnlock();
+        grantCombatXP(q.xpReward || 100, true);
+        showToast(`🔓 Completed: ${q.title}!`, 'rarity-legendary');
+      }
+    });
+  }, 140);
 }
 
 function collectQuestProp(qp) {
@@ -2755,11 +2765,13 @@ function render(nowSec) {
         isTile: false, isDecal: false,
         sMinX: p.x - 40, sMaxX: p.x + 40, sMinY: p.y - 96, sMaxY: p.y + 18,
         draw: () => {
+          const hopRem = npc.hopUntil ? Math.max(0, npc.hopUntil - performance.now()) / 260 : 0;
+          const hopLift = hopRem > 0 ? Math.sin(hopRem * Math.PI) * 18 : 0;
           drawShadow(npc.x, npc.y, nz, 19);
           const bobCol = Math.floor(nowSec * 3.5) % 2;
-          drawCharacterSprite(ctx, npc.spriteKey || 'odie', p.x, p.y, 0, bobCol, 68, 1, false);
+          drawCharacterSprite(ctx, npc.spriteKey || 'odie', p.x, p.y - hopLift, 0, bobCol, 68, 1, false);
           ctx.save();
-          const bobY = Math.sin(nowSec * 4.5) * 4;
+          const bobY = Math.sin(nowSec * 4.5) * 4 - hopLift;
           ctx.fillStyle = '#140b18';
           ctx.strokeStyle = badgeCol;
           ctx.lineWidth = 2;

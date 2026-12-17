@@ -23,9 +23,9 @@ const LEVELS = [
     backdropTint: 'rgba(18, 10, 26, 0.34)',
     bossSpec: { name: 'Chef Jon Arbuckle', key: 'jon', hp: 560, dmg: 22, xp: 300, coins: 150, scale: 1.78 },
     palette: {
-      floorA: '#eab364', floorB: '#d99b43', floorC: '#b07b4f', cliffLip: '#432818',
-      platTop: '#fb923c', platLeft: '#c2410c', platRight: '#7c2d12',
-      wallTop: '#92400e', wallLeft: '#78350f', wallRight: '#451a03',
+      floorA: '#5c3c28', floorB: '#4a2f1f', floorC: '#3b2419', cliffLip: '#1a0e09',
+      platTop: '#b45309', platLeft: '#7c2d12', platRight: '#431407',
+      wallTop: '#5a2614', wallLeft: '#431b0e', wallRight: '#270f07',
       hazard: '#16a34a', skyTop: '#331c2c', accent: '#f97316'
     }
   },
@@ -43,9 +43,9 @@ const LEVELS = [
     backdropTint: 'rgba(14, 16, 30, 0.36)',
     bossSpec: { name: 'Overlord Nermal', key: 'nermal', hp: 780, dmg: 26, xp: 420, coins: 220, scale: 1.65 },
     palette: {
-      floorA: '#8b5e3c', floorB: '#70482c', floorC: '#475569', cliffLip: '#1e1b2e',
-      platTop: '#eab308', platLeft: '#a16207', platRight: '#713f12',
-      wallTop: '#64748b', wallLeft: '#475569', wallRight: '#1e293b',
+      floorA: '#3d2c22', floorB: '#2f2119', floorC: '#283140', cliffLip: '#110f1a',
+      platTop: '#a16207', platLeft: '#713f12', platRight: '#422006',
+      wallTop: '#3b4759', wallLeft: '#293342', wallRight: '#151c27',
       hazard: '#06b6d4', skyTop: '#172554', accent: '#38bdf8'
     }
   },
@@ -63,9 +63,9 @@ const LEVELS = [
     backdropTint: 'rgba(10, 18, 28, 0.36)',
     bossSpec: { name: 'Dr. Liz Wilson', key: 'liz', hp: 1020, dmg: 30, xp: 560, coins: 300, scale: 1.85 },
     palette: {
-      floorA: '#6ee7b7', floorB: '#34d399', floorC: '#cbd5e1', cliffLip: '#0f172a',
-      platTop: '#f43f5e', platLeft: '#be123c', platRight: '#881337',
-      wallTop: '#334155', wallLeft: '#1e293b', wallRight: '#0f172a',
+      floorA: '#1d403b', floorB: '#16312d', floorC: '#273240', cliffLip: '#090e17',
+      platTop: '#be123c', platLeft: '#881337', platRight: '#4c0519',
+      wallTop: '#243040', wallLeft: '#18212e', wallRight: '#0b1018',
       hazard: '#a3e635', skyTop: '#064e3b', accent: '#ec4899'
     }
   },
@@ -83,9 +83,9 @@ const LEVELS = [
     backdropTint: 'rgba(20, 6, 18, 0.32)',
     bossSpec: { name: 'Lord Monday', key: 'lordMonday', hp: 1450, dmg: 35, xp: 900, coins: 500, scale: 2.15 },
     palette: {
-      floorA: '#4c1d95', floorB: '#3b0764', floorC: '#2e1065', cliffLip: '#09020f',
-      platTop: '#f59e0b', platLeft: '#b45309', platRight: '#78350f',
-      wallTop: '#581c87', wallLeft: '#3b0764', wallRight: '#1e052b',
+      floorA: '#2a124a', floorB: '#1e0b36', floorC: '#170729', cliffLip: '#06010a',
+      platTop: '#b45309', platLeft: '#78350f', platRight: '#451a03',
+      wallTop: '#3b125c', wallLeft: '#260a3d', wallRight: '#12031f',
       hazard: '#ea580c', skyTop: '#2e0219', accent: '#fbbf24'
     }
   }

@@ -162,9 +162,19 @@
       const npc = this.activeNpc;
       if (!npc) return;
 
+      const retriggerAnim = (el, cls) => {
+        if (!el) return;
+        el.classList.remove(cls);
+        void el.offsetWidth;
+        el.classList.add(cls);
+      };
+
       if (nameEl) nameEl.textContent = npc.name;
       if (roleEl) roleEl.textContent = npc.role;
-      if (textEl) textEl.textContent = this.pages[this.pageIdx] || '';
+      if (textEl) {
+        textEl.textContent = this.pages[this.pageIdx] || '';
+        retriggerAnim(textEl, 'anim-line');
+      }
       if (pageEl) pageEl.textContent = `Page ${this.pageIdx + 1} / ${this.pages.length}`;
 
       if (portraitCanvas && typeof CHAR_SPRITES !== 'undefined') {
@@ -180,6 +190,7 @@
             pctx.drawImage(sheet.canvas, 0, 0, cw, ch, 6, 4, portraitCanvas.width - 12, portraitCanvas.height - 8);
           }
         }
+        retriggerAnim(portraitCanvas, 'anim-pop');
       }
 
       const quest = state.quests ? state.quests.find((q) => q.id === npc.questId) : null;
@@ -196,6 +207,7 @@
             <div class="dlg-q-desc">${quest.desc}</div>
             <div class="dlg-q-rew">Reward: ${quest.rewardSummary}</div>
           `;
+          retriggerAnim(questBox, 'anim-pop');
         } else {
           questBox.classList.add('hidden');
         }

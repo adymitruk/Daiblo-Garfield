@@ -139,7 +139,7 @@
     } else if (levelNum === 3) {
       // 3 AM Diner neon checkerboard / clinic terrazzo specs
       if (variantIdx === 1) {
-        ctx.fillStyle = 'rgba(255,255,255,0.14)';
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
         ctx.fillRect(cx - 8, cy + th * 0.32, 16, 10);
       }
     } else {
@@ -150,12 +150,12 @@
       ctx.stroke();
     }
 
-    drawBenDayDots(ctx, cx, cy, tw, th, 'rgba(0,0,0,0.08)', 8, 0.9);
+    drawBenDayDots(ctx, cx, cy, tw, th, 'rgba(0,0,0,0.16)', 8, 1.0);
     ctx.restore();
 
     drawIsoDiamond(ctx, cx, cy, tw, th);
-    ctx.strokeStyle = 'rgba(20, 11, 24, 0.42)';
-    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = 'rgba(10, 5, 16, 0.56)';
+    ctx.lineWidth = 1.3;
     ctx.stroke();
     return c;
   }
