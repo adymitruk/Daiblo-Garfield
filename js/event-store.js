@@ -1,12 +1,52 @@
-/* =========================================================================
-   NON-BLOCKING BATCHED INDEXEDDB EVENT STORE + META-UPGRADES + EMD LINKER
-   ========================================================================= */
-const EVENT_TYPES = [
-  'RunStarted', 'RoomEntered', 'EnemyDefeated', 'MysteryBlockSmashed',
-  'BossDefeated', 'XPGranted', 'RunPerkSelected', 'RunEnded',
-  'LasagnaCoinsDeposited', 'PermanentUpgradePurchased', 'LevelCheckpointUnlocked',
-  'EventBatchFlushed'
-];
+/**
+ * Event Sourcing & CQRS Core — Strictly derived from event-model.emd.md (8 Workflows, 43 Slices)
+ * Preserves full backward compatibility with legacy persisted IndexedDB events.
+ */
+
+const EVENT_TYPES = Object.freeze({
+  // WFL1: DungeonRun
+  RunStarted: 'RunStarted',
+  RoomEntered: 'RoomEntered',       // Legacy v1 event retained for replay
+  SectorExplored: 'SectorExplored',
+  RunEnded: 'RunEnded',
+
+  // WFL2: Locomotion
+  GarfieldSteered: 'GarfieldSteered',
+  GarfieldJumped: 'GarfieldJumped',
+  GarfieldDashed: 'GarfieldDashed',
+
+  // WFL3: QuestsAndDialog
+  NPCDialogAdvanced: 'NPCDialogAdvanced',
+  QuestAccepted: 'QuestAccepted',
+  QuestProgressed: 'QuestProgressed',
+  QuestCompleted: 'QuestCompleted',
+  MazeGateUnlocked: 'MazeGateUnlocked',
+
+  // WFL4: CombatAndWorld
+  EnemySpawned: 'EnemySpawned',
+  EnemyAttackTelegraphed: 'EnemyAttackTelegraphed',
+  EnemyDefeated: 'EnemyDefeated',
+  MysteryBlockSmashed: 'MysteryBlockSmashed',
+  BossDefeated: 'BossDefeated',
+
+  // WFL5: ArmoryAndLoot
+  WeaponDropped: 'WeaponDropped',
+  WeaponEquipped: 'WeaponEquipped',
+
+  // WFL6: CharacterGrowth
+  XPGranted: 'XPGranted',
+  RunPerkSelected: 'RunPerkSelected',
+
+  // WFL7: SanctuaryMeta
+  LasagnaCoinsDeposited: 'LasagnaCoinsDeposited',
+  PermanentUpgradePurchased: 'PermanentUpgradePurchased',
+  PermanentUpgradeRejected: 'PermanentUpgradeRejected',
+  ChapterUnlocked: 'ChapterUnlocked',
+  LevelCheckpointUnlocked: 'LevelCheckpointUnlocked', // Legacy v1 event retained for replay
+
+  // WFL8: Persistence
+  EventBatchFlushed: 'EventBatchFlushed'
+});
 
 const UPGRADE_CATALOG = [
   { key: 'ironStomach', name: 'Iron Stomach', icon: '🛡️', desc: '+25 Max HP per rank', maxRank: 8, baseCost: 35 },
@@ -39,26 +79,74 @@ function getUpgradeCost(key, rank) {
 
 function getEmptyUpgradesMap() {
   const m = {};
-  UPGRADE_CATALOG.forEach(u => { m[u.key] = 0; });
+  for (const u of UPGRADE_CATALOG) m[u.key] = 0;
   return m;
 }
 
 const ReadModels = {
-  SessionView: { status: 'TITLE', paused: false, startTime: 0, runId: 'RUN-0' },
+  SessionView: {
+    status: 'TITLE',
+    paused: false,
+    startTime: 0,
+    runId: 'RUN-0'
+  },
   DungeonHUDView: {
-    hp: 100, maxHp: 100, mp: 100, maxMp: 100, mpRegen: 4.5,
-    lvl: 1, xp: 0, nextXp: 90, atk: 20, speed: 5.4, combo: 0,
-    stompMult: 1, slamMult: 1, slamRadiusBonus: 0, dashCdMult: 1,
-    clawCdMult: 1, jumpBonus: 0, coinMult: 1, lifesteal: 0, bossDmgMult: 1,
+    hp: 100, maxHp: 100,
+    mp: 100, maxMp: 100,
+    mpRegen: 6.5,
+    lvl: 1, xp: 0, nextXp: 90,
+    atk: 20, speed: 4.5, combo: 0,
+    stompMult: 1, slamMult: 1, slamRadiusBonus: 0,
+    dashCdMult: 1, clawCdMult: 1, jumpBonus: 0,
+    coinMult: 1, lifesteal: 0, bossDmgMult: 1,
     perks: []
   },
-  InventoryView: { potions: 3, lasagna: 0, lootCount: 0, runCoins: 0 },
+  InventoryView: {
+    potions: 2,
+    lasagna: 0,
+    lootCount: 0,
+    runCoins: 0
+  },
   StoryView: {
-    levelNum: 1, dungeonNum: 1, roomNum: 1,
-    chapterTitle: 'The Talking Scale Ambush',
-    comicYear: '1980',
-    roomName: 'Kitchen Scale Foyer',
-    activeQuote: '1980: Jon bought a talking scale. It insulted Garfield\'s weight—and chose violence.'
+    levelNum: 1,
+    dungeonNum: 1,
+    roomNum: 1,
+    chapterTitle: 'The Kitchen Siege',
+    comicYear: 1980,
+    roomName: 'Kitchen Foyer',
+    activeQuote: 'Diet week begins as talking scales occupy the pantry.',
+    loreSynopsis: '',
+    mazeShape: '',
+    unlockedGates: 0
+  },
+  ExplorationView: {
+    currentSectorId: '',
+    currentSectorName: '',
+    mazeShape: '',
+    totalWalkable: 0,
+    revealedCount: 0,
+    pctRevealed: 0,
+    visitedSectors: []
+  },
+  QuestView: {
+    activeQuests: [],
+    completedQuestIds: [],
+    unlockedGates: [],
+    objectiveProgress: {}
+  },
+  DialogView: {
+    open: false,
+    npcId: '',
+    npcName: '',
+    npcRole: '',
+    pageNum: 1,
+    lineText: ''
+  },
+  ArmoryView: {
+    equippedWeapon: null,
+    bag: [],
+    pendingDrop: null,
+    dropsSeen: 0
   },
   MetaView: {
     bankedCoins: 0,
@@ -77,7 +165,11 @@ const ReadModels = {
     lastBatchId: '-',
     lastFlushMs: 0
   },
-  VictoryView: { enemiesDefeated: 0, blocksSmashed: 0, durationSec: 0 }
+  VictoryView: {
+    enemiesDefeated: 0,
+    blocksSmashed: 0,
+    durationSec: 0
+  }
 };
 
 function computeMetaStartingStats() {
@@ -103,21 +195,21 @@ const EventStore = {
   storeName: 'events',
   db: null,
   events: [],
+  cmdCounts: {},
+  evtCounts: {},
   _pendingBatch: [],
   _isFlushing: false,
   _flushTimer: null,
   _batchSeq: 0,
-  cmdCounts: {},
-  evtCounts: {},
+  _steerThrottleAt: 0,
 
   initPersistence() {
-    this._scheduleBatchLoop();
-    window.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') this.flushNow();
-    });
-    window.addEventListener('pagehide', () => this.flushNow());
+    return this.init();
+  },
 
-    if (!window.indexedDB) {
+  init() {
+    this._scheduleBatchLoop();
+    if (typeof indexedDB === 'undefined') {
       ReadModels.PersistenceView.ready = true;
       updateEventModelUI();
       return;
@@ -214,7 +306,7 @@ const EventStore = {
         ReadModels.PersistenceView.pendingCount = this._pendingBatch.length;
         ReadModels.PersistenceView.lastBatchId = batchId;
         ReadModels.PersistenceView.lastFlushMs = Math.round((performance.now() - t0) * 10) / 10;
-        this.evtCounts['EventBatchFlushed'] = (this.evtCounts['EventBatchFlushed'] || 0) + 1;
+        this.evtCounts[EVENT_TYPES.EventBatchFlushed] = (this.evtCounts[EVENT_TYPES.EventBatchFlushed] || 0) + 1;
         this.cmdCounts['FlushEventBatch'] = (this.cmdCounts['FlushEventBatch'] || 0) + 1;
         updateEventModelUI();
       };
@@ -293,6 +385,38 @@ const EventStore = {
       lootCount: 0,
       runCoins: 0
     };
+    ReadModels.ExplorationView = {
+      currentSectorId: '',
+      currentSectorName: '',
+      mazeShape: '',
+      totalWalkable: 0,
+      revealedCount: 0,
+      pctRevealed: 0,
+      visitedSectors: []
+    };
+    ReadModels.QuestView = {
+      activeQuests: [],
+      completedQuestIds: [],
+      unlockedGates: [],
+      objectiveProgress: {}
+    };
+    ReadModels.DialogView = {
+      open: false,
+      npcId: '',
+      npcName: '',
+      npcRole: '',
+      pageNum: 1,
+      lineText: ''
+    };
+    ReadModels.ArmoryView = {
+      equippedWeapon: typeof WeaponSystem !== 'undefined' ? WeaponSystem.createStarterWeapon() : null,
+      bag: [],
+      pendingDrop: null,
+      dropsSeen: 0
+    };
+    if (ReadModels.ArmoryView.equippedWeapon) {
+      ReadModels.ArmoryView.bag.push(ReadModels.ArmoryView.equippedWeapon);
+    }
     ReadModels.VictoryView = { enemiesDefeated: 0, blocksSmashed: 0, durationSec: 0 };
     ReadModels.MetaView.selectedStartLevel = startLevelNum;
     updateEventModelUI();
@@ -313,11 +437,17 @@ const EventStore = {
 
     projectReadModels(entry);
 
-    // Queue non-blocking batch write for IndexedDB (never await in game loop)
     this._pendingBatch.push(entry);
     ReadModels.PersistenceView.pendingCount = this._pendingBatch.length;
 
-    if (evtType === 'RunEnded' || evtType === 'PermanentUpgradePurchased' || evtType === 'LevelCheckpointUnlocked') {
+    if (
+      evtType === EVENT_TYPES.RunEnded ||
+      evtType === EVENT_TYPES.PermanentUpgradePurchased ||
+      evtType === EVENT_TYPES.ChapterUnlocked ||
+      evtType === EVENT_TYPES.LevelCheckpointUnlocked ||
+      evtType === EVENT_TYPES.QuestCompleted ||
+      evtType === EVENT_TYPES.WeaponEquipped
+    ) {
       setTimeout(() => this.flushNow(), 0);
     }
 
@@ -330,160 +460,329 @@ function projectMetaEvent(entry) {
   const m = ReadModels.MetaView;
   const p = entry.payload || {};
   switch (entry.type) {
-    case 'RunStarted':
+    case EVENT_TYPES.RunStarted:
       m.totalRuns = Math.max(m.totalRuns, 1);
-      if (p.levelNum && p.dungeonNum) {
-        const tag = `${p.levelNum}-${p.dungeonNum}`;
+      if (p.levelNum) {
+        const tag = `${p.levelNum}-${p.dungeonNum || 1}`;
         if (tag > m.highestDungeonReached) m.highestDungeonReached = tag;
       }
       break;
-    case 'BossDefeated':
+    case EVENT_TYPES.BossDefeated:
       m.totalBossesDefeated += 1;
       break;
-    case 'LasagnaCoinsDeposited':
+    case EVENT_TYPES.LasagnaCoinsDeposited:
       m.bankedCoins += Number(p.finalCoins || 0);
       break;
-    case 'PermanentUpgradePurchased':
+    case EVENT_TYPES.PermanentUpgradePurchased:
       if (p.upgradeId) {
         m.upgrades[p.upgradeId] = Math.max(m.upgrades[p.upgradeId] || 0, Number(p.newRank || 1));
         m.bankedCoins = Math.max(0, m.bankedCoins - Number(p.coinCost || 0));
       }
       break;
-    case 'LevelCheckpointUnlocked':
+    case EVENT_TYPES.ChapterUnlocked:
+      m.highestLevelUnlocked = Math.max(m.highestLevelUnlocked, Number(p.nextChapter || p.unlockedLevel || 1));
+      break;
+    case EVENT_TYPES.LevelCheckpointUnlocked: // Legacy compatibility
       m.highestLevelUnlocked = Math.max(m.highestLevelUnlocked, Number(p.unlockedLevel || 1));
       break;
   }
 }
 
 function projectReadModels(entry) {
-  const h = ReadModels.DungeonHUDView;
-  const inv = ReadModels.InventoryView;
-  const v = ReadModels.VictoryView;
-  const st = ReadModels.StoryView;
-  const m = ReadModels.MetaView;
   const p = entry.payload || {};
+  projectMetaEvent(entry);
 
   switch (entry.type) {
-    case 'RunStarted':
-      st.levelNum = p.levelNum || 1;
-      st.dungeonNum = p.dungeonNum || 1;
-      st.roomNum = 1;
-      st.chapterTitle = p.chapterTitle || '';
-      st.comicYear = p.comicYear || '1980';
-      st.roomName = p.roomName || '';
-      st.activeQuote = p.storyQuote || '';
+    case EVENT_TYPES.RunStarted:
+      ReadModels.StoryView = {
+        levelNum: p.levelNum || 1,
+        dungeonNum: p.dungeonNum || 1,
+        roomNum: 1,
+        chapterTitle: p.levelTitle || p.chapterTitle || 'The Kitchen Siege',
+        comicYear: p.comicYear || 1980,
+        roomName: p.startingSector || p.roomName || 'Kitchen Foyer',
+        activeQuote: p.loreSynopsis || p.storyQuote || '',
+        loreSynopsis: p.loreSynopsis || p.storyQuote || '',
+        mazeShape: p.mazeShape || '',
+        unlockedGates: 0
+      };
+      if (p.startingSector) {
+        ReadModels.ExplorationView.currentSectorName = p.startingSector;
+        ReadModels.ExplorationView.mazeShape = p.mazeShape || '';
+      }
       break;
 
-    case 'RoomEntered':
-      st.roomNum = p.roomNum || 1;
-      st.roomName = p.roomName || st.roomName;
-      if (p.roomQuip) st.activeQuote = p.roomQuip;
-      if (p.levelNum) st.levelNum = p.levelNum;
-      if (p.dungeonNum) st.dungeonNum = p.dungeonNum;
-      if (p.chapterTitle) st.chapterTitle = p.chapterTitle;
-      if (p.comicYear) st.comicYear = p.comicYear;
+    case EVENT_TYPES.RoomEntered: // Legacy compatibility
+      ReadModels.StoryView.dungeonNum = p.dungeonNum || ReadModels.StoryView.dungeonNum;
+      ReadModels.StoryView.roomNum = p.roomNum || ReadModels.StoryView.roomNum;
+      ReadModels.StoryView.roomName = p.roomName || ReadModels.StoryView.roomName;
+      ReadModels.StoryView.activeQuote = p.roomQuip || ReadModels.StoryView.activeQuote;
       break;
 
-    case 'EnemyDefeated':
-      v.enemiesDefeated += 1;
-      inv.runCoins += Number(p.coinsDropped || 0);
-      if (h.lifesteal > 0) h.hp = Math.min(h.maxHp, h.hp + h.lifesteal);
+    case EVENT_TYPES.SectorExplored:
+      ReadModels.ExplorationView.currentSectorId = p.sectorId || '';
+      ReadModels.ExplorationView.currentSectorName = p.sectorName || '';
+      if (p.sectorId && !ReadModels.ExplorationView.visitedSectors.includes(p.sectorId)) {
+        ReadModels.ExplorationView.visitedSectors.push(p.sectorId);
+      }
+      ReadModels.StoryView.roomName = p.sectorName || ReadModels.StoryView.roomName;
+      ReadModels.StoryView.activeQuote = p.sectorQuip || ReadModels.StoryView.activeQuote;
       break;
 
-    case 'MysteryBlockSmashed':
-      v.blocksSmashed += 1;
-      inv.runCoins += Number(p.coinsDropped || 0);
+    case EVENT_TYPES.NPCDialogAdvanced:
+      ReadModels.DialogView = {
+        open: true,
+        npcId: p.npcId || '',
+        npcName: p.npcName || '',
+        npcRole: p.npcRole || '',
+        pageNum: p.pageNum || 1,
+        lineText: p.lineText || ''
+      };
       break;
 
-    case 'BossDefeated':
-      m.totalBossesDefeated += 1;
-      inv.runCoins += Number(p.coinsDropped || 0);
+    case EVENT_TYPES.QuestAccepted:
+      if (p.questId && !ReadModels.QuestView.activeQuests.some((q) => q.id === p.questId)) {
+        ReadModels.QuestView.activeQuests.push({
+          id: p.questId,
+          title: p.questTitle || p.questId,
+          target: p.objectiveTarget || 1,
+          progress: ReadModels.QuestView.objectiveProgress[p.questId] || 0,
+          rewardSummary: p.rewardSummary || ''
+        });
+      }
       break;
 
-    case 'XPGranted':
-      h.xp += Number(p.pendingXp || 0);
+    case EVENT_TYPES.QuestProgressed:
+      if (p.questId) {
+        const val = Number(p.progressVal || 0);
+        ReadModels.QuestView.objectiveProgress[p.questId] = val;
+        const q = ReadModels.QuestView.activeQuests.find((x) => x.id === p.questId);
+        if (q) q.progress = val;
+      }
       break;
 
-    case 'RunPerkSelected':
-      h.perks.push({ id: p.perkId, name: p.perkName, desc: p.perkBonus });
+    case EVENT_TYPES.QuestCompleted:
+      if (p.questId && !ReadModels.QuestView.completedQuestIds.includes(p.questId)) {
+        ReadModels.QuestView.completedQuestIds.push(p.questId);
+      }
       break;
 
-    case 'RunEnded':
-      v.durationSec = Math.round((performance.now() - ReadModels.SessionView.startTime) / 1000);
+    case EVENT_TYPES.MazeGateUnlocked:
+      if (p.gateId && !ReadModels.QuestView.unlockedGates.includes(p.gateId)) {
+        ReadModels.QuestView.unlockedGates.push(p.gateId);
+        ReadModels.StoryView.unlockedGates = ReadModels.QuestView.unlockedGates.length;
+      }
       break;
 
-    case 'LasagnaCoinsDeposited':
-      m.bankedCoins += Number(p.finalCoins || 0);
+    case EVENT_TYPES.EnemyDefeated:
+      ReadModels.VictoryView.enemiesDefeated += 1;
+      ReadModels.InventoryView.runCoins += Number(p.coinsDropped || 0);
       break;
 
-    case 'PermanentUpgradePurchased':
-      m.upgrades[p.upgradeId] = Number(p.newRank || 1);
-      m.bankedCoins = Math.max(0, m.bankedCoins - Number(p.coinCost || 0));
-      m.lastShopError = '';
+    case EVENT_TYPES.MysteryBlockSmashed:
+      ReadModels.VictoryView.blocksSmashed += 1;
+      ReadModels.InventoryView.lootCount += 1;
+      ReadModels.InventoryView.runCoins += Number(p.coinsDropped || 0);
       break;
 
-    case 'LevelCheckpointUnlocked':
-      m.highestLevelUnlocked = Math.max(m.highestLevelUnlocked, Number(p.unlockedLevel || 1));
+    case EVENT_TYPES.BossDefeated:
+      ReadModels.InventoryView.runCoins += Number(p.coinsDropped || 0);
+      break;
+
+    case EVENT_TYPES.XPGranted:
+      ReadModels.DungeonHUDView.xp += Number(p.xpGranted || p.pendingXp || 0);
+      break;
+
+    case EVENT_TYPES.WeaponDropped:
+      ReadModels.ArmoryView.dropsSeen += 1;
+      if (p.weaponObj) {
+        ReadModels.ArmoryView.pendingDrop = p.weaponObj;
+      }
+      break;
+
+    case EVENT_TYPES.WeaponEquipped:
+      if (p.weaponObj) {
+        ReadModels.ArmoryView.equippedWeapon = p.weaponObj;
+        if (!ReadModels.ArmoryView.bag.some((w) => w.id === p.weaponObj.id)) {
+          if (ReadModels.ArmoryView.bag.length >= 4) ReadModels.ArmoryView.bag.shift();
+          ReadModels.ArmoryView.bag.push(p.weaponObj);
+        }
+        ReadModels.ArmoryView.pendingDrop = null;
+      }
+      break;
+
+    case EVENT_TYPES.RunPerkSelected:
+      if (p.perkName) ReadModels.DungeonHUDView.perks.push(p.perkName);
+      break;
+
+    case EVENT_TYPES.RunEnded:
+      ReadModels.SessionView.status = p.outcome || 'DEFEAT';
+      ReadModels.VictoryView.durationSec = Math.round((performance.now() - ReadModels.SessionView.startTime) / 1000);
       break;
   }
 }
 
 const CommandHandler = {
   dispatch(cmd, payload = {}) {
-    const map = {
-      StartRun: 'RunStarted',
-      EnterRoom: 'RoomEntered',
-      DefeatEnemy: 'EnemyDefeated',
-      SmashMysteryBlock: 'MysteryBlockSmashed',
-      DefeatLevelBoss: 'BossDefeated',
-      GrantCombatXP: 'XPGranted',
-      SelectRunPerk: 'RunPerkSelected',
-      EndRun: 'RunEnded',
-      DepositLasagnaCoins: 'LasagnaCoinsDeposited',
-      PurchasePermanentUpgrade: 'PermanentUpgradePurchased',
-      UnlockLevelCheckpoint: 'LevelCheckpointUnlocked'
-    };
-    if (map[cmd]) return EventStore.append(cmd, map[cmd], payload);
-    return null;
+    switch (cmd) {
+      // WFL1
+      case 'StartRun':
+        return EventStore.append(cmd, EVENT_TYPES.RunStarted, { runId: ReadModels.SessionView.runId, ...payload });
+      case 'EnterRoom': // Legacy alias
+        return EventStore.append(cmd, EVENT_TYPES.RoomEntered, { runId: ReadModels.SessionView.runId, ...payload });
+      case 'ExploreSector':
+        return EventStore.append(cmd, EVENT_TYPES.SectorExplored, { runId: ReadModels.SessionView.runId, ...payload });
+
+      // WFL2 (Steer throttled to avoid memory bloat)
+      case 'SteerGarfield': {
+        const now = performance.now();
+        if (now - EventStore._steerThrottleAt < 1400) return null;
+        EventStore._steerThrottleAt = now;
+        return EventStore.append(cmd, EVENT_TYPES.GarfieldSteered, {
+          moveId: `MV-${Date.now().toString(36)}`,
+          runId: ReadModels.SessionView.runId,
+          ...payload
+        });
+      }
+      case 'JumpPlatform':
+        return EventStore.append(cmd, EVENT_TYPES.GarfieldJumped, {
+          jumpId: `JMP-${Date.now().toString(36)}`,
+          runId: ReadModels.SessionView.runId,
+          ...payload
+        });
+      case 'DashAcrossGap':
+        return EventStore.append(cmd, EVENT_TYPES.GarfieldDashed, {
+          dashId: `DSH-${Date.now().toString(36)}`,
+          runId: ReadModels.SessionView.runId,
+          ...payload
+        });
+
+      // WFL3
+      case 'AdvanceNPCDialog':
+        return EventStore.append(cmd, EVENT_TYPES.NPCDialogAdvanced, { runId: ReadModels.SessionView.runId, ...payload });
+      case 'AcceptLevelQuest':
+        return EventStore.append(cmd, EVENT_TYPES.QuestAccepted, { runId: ReadModels.SessionView.runId, ...payload });
+      case 'RecordQuestProgress':
+        return EventStore.append(cmd, EVENT_TYPES.QuestProgressed, { runId: ReadModels.SessionView.runId, ...payload });
+      case 'CompleteQuest':
+        return EventStore.append(cmd, EVENT_TYPES.QuestCompleted, { runId: ReadModels.SessionView.runId, ...payload });
+      case 'UnlockMazeGate':
+        return EventStore.append(cmd, EVENT_TYPES.MazeGateUnlocked, { runId: ReadModels.SessionView.runId, ...payload });
+
+      // WFL4
+      case 'SpawnMazeEnemy':
+        return EventStore.append(cmd, EVENT_TYPES.EnemySpawned, { ...payload });
+      case 'TelegraphEnemyAttack':
+        return EventStore.append(cmd, EVENT_TYPES.EnemyAttackTelegraphed, { ...payload });
+      case 'DefeatEnemy':
+        return EventStore.append(cmd, EVENT_TYPES.EnemyDefeated, { runId: ReadModels.SessionView.runId, ...payload });
+      case 'SmashMysteryBlock':
+        return EventStore.append(cmd, EVENT_TYPES.MysteryBlockSmashed, { runId: ReadModels.SessionView.runId, ...payload });
+      case 'DefeatLevelBoss': {
+        EventStore.append(cmd, EVENT_TYPES.BossDefeated, { runId: ReadModels.SessionView.runId, ...payload });
+        const cleared = Number(payload.chapterCleared || payload.levelNum || 1);
+        if (cleared < 4 && cleared >= ReadModels.MetaView.highestLevelUnlocked) {
+          const nextChapter = cleared + 1;
+          EventStore.append('UnlockChapter', EVENT_TYPES.ChapterUnlocked, {
+            unlockEvtId: `CHP-${nextChapter}`,
+            chapterCleared: cleared,
+            nextChapter
+          });
+        }
+        return true;
+      }
+
+      // WFL5
+      case 'DropRolledWeapon':
+        return EventStore.append(cmd, EVENT_TYPES.WeaponDropped, { runId: ReadModels.SessionView.runId, ...payload });
+      case 'EquipWeapon':
+        return EventStore.append(cmd, EVENT_TYPES.WeaponEquipped, { runId: ReadModels.SessionView.runId, ...payload });
+
+      // WFL6
+      case 'GrantCombatXP':
+        return EventStore.append(cmd, EVENT_TYPES.XPGranted, {
+          xpEventId: `XP-${Date.now().toString(36)}`,
+          runId: ReadModels.SessionView.runId,
+          xpGranted: Number(payload.xpGranted || payload.pendingXp || 0)
+        });
+      case 'SelectRunPerk':
+        return EventStore.append(cmd, EVENT_TYPES.RunPerkSelected, { runId: ReadModels.SessionView.runId, ...payload });
+
+      // WFL7
+      case 'EndRun':
+        EventStore.append(cmd, EVENT_TYPES.RunEnded, { runId: ReadModels.SessionView.runId, ...payload });
+        if ((payload.finalCoins || 0) > 0) {
+          EventStore.append('DepositLasagnaCoins', EVENT_TYPES.LasagnaCoinsDeposited, {
+            depositId: `DEP-${Date.now().toString(36)}`,
+            runId: ReadModels.SessionView.runId,
+            finalCoins: payload.finalCoins
+          });
+        }
+        return true;
+      case 'PurchasePermanentUpgrade': {
+        const upg = UPGRADE_CATALOG.find((u) => (u.key || u.id) === payload.upgradeId);
+        if (!upg) return { ok: false, reason: 'Unknown upgrade' };
+        const uKey = upg.key || upg.id;
+        const curRank = ReadModels.MetaView.upgrades[uKey] || 0;
+        if (curRank >= upg.maxRank) return { ok: false, reason: 'Max rank reached!' };
+        const cost = getUpgradeCost(uKey, curRank);
+        if (ReadModels.MetaView.bankedCoins < cost) {
+          ReadModels.MetaView.lastShopError = `Need ${cost} coins (have ${ReadModels.MetaView.bankedCoins})`;
+          EventStore.append(cmd, EVENT_TYPES.PermanentUpgradeRejected, {
+            upgradeId: uKey,
+            coinCost: cost,
+            reason: 'Not enough Lasagna Coins!'
+          });
+          return { ok: false, reason: ReadModels.MetaView.lastShopError };
+        }
+        ReadModels.MetaView.lastShopError = '';
+        EventStore.append(cmd, EVENT_TYPES.PermanentUpgradePurchased, {
+          purchaseId: `PUR-${Date.now().toString(36)}`,
+          upgradeId: uKey,
+          upgradeName: upg.name,
+          newRank: curRank + 1,
+          coinCost: cost
+        });
+        return { ok: true, newRank: curRank + 1 };
+      }
+      case 'UnlockChapter':
+        return EventStore.append(cmd, EVENT_TYPES.ChapterUnlocked, { ...payload });
+      default:
+        return EventStore.append(cmd, cmd, { runId: ReadModels.SessionView.runId, ...payload });
+    }
   }
 };
 
-/* =========================================================================
-   EVENTMODELING.AI/EMD DEEP-LINK BUILDER (LOCAL #emd-gz= + GITHUB ?url=)
-   ========================================================================= */
+function getUpgradeNextCost(upgradeId) {
+  const upg = UPGRADE_CATALOG.find((u) => u.id === upgradeId);
+  if (!upg) return 9999;
+  const r = ReadModels.MetaView.upgrades[upgradeId] || 0;
+  if (r >= upg.maxRank) return Infinity;
+  return upg.baseCost + r * upg.costStep;
+}
+
+function getUpgradeRankText(upgradeId) {
+  const upg = UPGRADE_CATALOG.find((u) => u.id === upgradeId);
+  if (!upg) return '0/0';
+  return `${ReadModels.MetaView.upgrades[upgradeId] || 0}/${upg.maxRank}`;
+}
+
 const CANONICAL_EMD_REMOTE_URL = 'https://raw.githubusercontent.com/adymitruk/Daiblo-Garfield/main/event-model.emd.md';
 const CANONICAL_EMD_VIEWER_URL = `https://eventmodeling.ai/emd/?url=${encodeURIComponent(CANONICAL_EMD_REMOTE_URL)}`;
 
-async function buildLiveEventModelingUrl() {
+async function buildLiveEventModelingUrl(markdownUrl = './event-model.emd.md') {
   try {
-    if (typeof CompressionStream === 'function') {
-      const resp = await fetch('./event-model.emd.md', { cache: 'no-cache' });
-      if (resp.ok) {
-        const md = await resp.text();
-        const bytes = new TextEncoder().encode(md);
-        const cs = new CompressionStream('gzip');
-        const writer = cs.writable.getWriter();
-        const writeDone = writer.write(bytes).then(() => writer.close());
-        const reader = cs.readable.getReader();
-        const chunks = [];
-        let total = 0;
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          if (value && value.byteLength) {
-            chunks.push(value);
-            total += value.byteLength;
-          }
-        }
-        await writeDone;
-        const gz = new Uint8Array(total);
-        let off = 0;
-        for (const c of chunks) { gz.set(c, off); off += c.byteLength; }
-        let bin = '';
-        for (let i = 0; i < gz.length; i++) bin += String.fromCharCode(gz[i]);
-        const b64url = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
-        return `https://eventmodeling.ai/emd/#emd-gz=${b64url}`;
-      }
+    const res = await fetch(markdownUrl, { cache: 'no-cache' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    if (typeof CompressionStream !== 'undefined') {
+      const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
+      const buf = await new Response(stream).arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      const b64url = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      return `https://eventmodeling.ai/emd/#emd-gz=${b64url}`;
     }
   } catch (_) {}
   return CANONICAL_EMD_VIEWER_URL;
@@ -492,7 +791,7 @@ async function buildLiveEventModelingUrl() {
 async function openInEventModelingAI(ev) {
   if (ev) ev.preventDefault();
   const win = window.open('about:blank', '_blank');
-  const url = await buildLiveEventModelingUrl();
+  const url = await buildLiveEventModelingUrl('./event-model.emd.md');
   if (win) {
     win.location.href = url;
   } else {
@@ -504,9 +803,9 @@ function updateEventModelUI() {
   const btnCount = document.getElementById('em-btn-count');
   if (btnCount) btnCount.textContent = String(EventStore.events.length);
 
+  const pv = ReadModels.PersistenceView;
   const syncBadge = document.getElementById('idb-sync-badge');
   if (syncBadge) {
-    const pv = ReadModels.PersistenceView;
     syncBadge.textContent = `IDB: ${pv.persistedCount} saved • ${pv.pendingCount} pending`;
   }
 
@@ -515,7 +814,7 @@ function updateEventModelUI() {
     if (el) el.textContent = String(EventStore.cmdCounts[cmd]);
   });
 
-  EVENT_TYPES.forEach(evt => {
+  Object.values(EVENT_TYPES).forEach(evt => {
     const el = document.getElementById(`cnt-evt-${evt}`);
     if (el) el.textContent = String(EventStore.evtCounts[evt] || 0);
   });
@@ -530,5 +829,35 @@ function updateEventModelUI() {
         `<div class="log-entry"><span style="color:#94a3b8;">#${e.id} [${e.ts}]</span> <span style="color:#60a5fa;">${e.cmd}</span> → <span style="color:#fb923c;">${e.type}</span> <span style="color:#cbd5e1;">${JSON.stringify(e.payload)}</span></div>`
       ).join('');
     }
+  }
+
+  const listEl = document.getElementById('em-event-log');
+  if (listEl) {
+    const recent = EventStore.events.slice(-14).reverse();
+    listEl.innerHTML = recent.map((e) => {
+      const tagColor =
+        e.type.includes('Rejected') ? '#ef4444' :
+        e.type.includes('Quest') || e.type.includes('Dialog') || e.type.includes('Gate') ? '#a855f7' :
+        e.type.includes('Weapon') ? '#38bdf8' :
+        e.type.includes('Purchased') || e.type.includes('Deposited') || e.type.includes('Chapter') ? '#fbbf24' :
+        e.type.includes('Boss') ? '#f97316' : '#4ade80';
+      return `<div class="em-log-row">
+        <span class="em-seq">#${e.id}</span>
+        <span class="em-type" style="color:${tagColor}">${e.type}</span>
+        <span class="em-meta">${e.payload.questTitle || e.payload.weaponName || e.payload.npcName || e.payload.bossName || e.payload.sectorName || e.payload.upgradeName || e.payload.levelTitle || e.cmd}</span>
+      </div>`;
+    }).join('');
+  }
+
+  const syncEl = document.getElementById('em-sync-status');
+  if (syncEl) {
+    syncEl.textContent = pv.ready
+      ? `IndexedDB Synced: ${pv.persistedCount} saved • Pending: ${pv.pendingCount} (${pv.lastBatchId})`
+      : 'Connecting IndexedDB...';
+  }
+
+  const hudSync = document.getElementById('hud-db-badge');
+  if (hudSync) {
+    hudSync.textContent = pv.ready ? `DB: ${pv.persistedCount}` : 'DB: ...';
   }
 }

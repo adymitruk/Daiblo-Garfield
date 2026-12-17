@@ -1176,6 +1176,205 @@
       .skill-btn { width: 42px; height: 42px; font-size: 1.15rem; }
       .modal-card { max-height: 92dvh; overflow-y: auto; }
     }
+    /* === Maze RPG Overlays: Quests, Dialogs, Weapons, Atlas === */
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 220;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(6, 3, 12, 0.78);
+      backdrop-filter: blur(6px);
+      padding: 16px;
+    }
+    .modal.hidden { display: none; }
+    .modal-card {
+      background: linear-gradient(180deg, rgba(24, 14, 34, 0.98), rgba(13, 8, 22, 0.98));
+      border: 2px solid #f59e0b;
+      border-radius: 16px;
+      padding: 18px 20px;
+      color: #f8fafc;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.88);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .modal-head h2 { margin: 0; font-size: 18px; color: #fbbf24; }
+    .btn-small {
+      background: rgba(51, 65, 85, 0.85);
+      color: #e2e8f0;
+      border: 1px solid #64748b;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-small:hover { filter: brightness(1.15); }
+    .shop-buy-btn {
+      background: linear-gradient(180deg, #f59e0b, #d97706);
+      color: #140b18;
+      border: 1.5px solid #fef3c7;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .shop-buy-btn:hover { filter: brightness(1.1); }
+    .shop-card-wrap { width: min(680px, 94vw); }
+    .shop-subtitle { margin: 0 0 12px; font-size: 13px; color: #cbd5e1; }
+    .shop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+    .shop-card {
+      background: rgba(15, 10, 24, 0.9);
+      border: 2px solid #475569;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .shop-desc { margin: 0; font-size: 12px; color: #94a3b8; }
+
+    #quest-tracker {
+      position: fixed;
+      top: 112px;
+      left: 14px;
+      z-index: 42;
+      width: min(265px, 44vw);
+      background: rgba(14, 9, 22, 0.86);
+      border: 1.5px solid rgba(251, 191, 36, 0.5);
+      border-radius: 10px;
+      padding: 8px 10px;
+      color: #f8fafc;
+      font-size: 12px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+      pointer-events: auto;
+    }
+    .qt-title {
+      font-weight: 800;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #fbbf24;
+      margin-bottom: 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .quest-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 5px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .quest-row:hover { background: rgba(255, 255, 255, 0.08); }
+    .quest-row.q-focus { background: rgba(251, 191, 36, 0.16); outline: 1px solid rgba(251, 191, 36, 0.5); }
+    .quest-row.q-done { opacity: 0.68; }
+    .quest-row.q-done .q-mark { color: #4ade80; }
+    .quest-row.q-active .q-mark { color: #fbbf24; }
+    .quest-row.q-avail .q-mark { color: #38bdf8; font-weight: 900; }
+    .q-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .q-prog { font-weight: 700; color: #cbd5e1; font-size: 11px; }
+
+    #hud-weapon-slot {
+      position: fixed;
+      top: 56px;
+      right: 174px;
+      z-index: 42;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(14, 9, 22, 0.88);
+      border: 2px solid #94a3b8;
+      border-radius: 10px;
+      padding: 6px 10px;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+    }
+    #hud-weapon-slot:hover { filter: brightness(1.15); }
+    .wpn-x { color: #fbbf24; font-size: 11px; margin-left: 2px; }
+
+    #interact-prompt-btn {
+      position: fixed;
+      bottom: 126px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 48;
+      background: linear-gradient(180deg, #f59e0b, #d97706);
+      color: #140b18;
+      font-weight: 900;
+      border: 2px solid #fef3c7;
+      border-radius: 999px;
+      padding: 7px 16px;
+      font-size: 13px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+      cursor: pointer;
+    }
+
+    #weapon-pickup-bar {
+      position: fixed;
+      bottom: 124px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 49;
+      width: min(390px, 90vw);
+      background: rgba(15, 10, 24, 0.96);
+      border: 2px solid #38bdf8;
+      border-radius: 12px;
+      padding: 10px 12px;
+      color: #f8fafc;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.78);
+    }
+    .wpn-pick-head { display: flex; align-items: center; gap: 7px; font-size: 13px; margin-bottom: 6px; }
+    .wpn-pick-badge { font-size: 10px; font-weight: 900; padding: 2px 6px; border-radius: 6px; }
+    .wpn-mult { margin-left: auto; color: #fbbf24; font-weight: 800; font-size: 12px; }
+    .wpn-pick-mods, .wpn-mods-list { display: flex; flex-direction: column; gap: 2px; font-size: 12px; margin-bottom: 8px; }
+    .wpn-mod.buff { color: #4ade80; font-weight: 700; }
+    .wpn-mod.debuff { color: #f87171; font-weight: 700; }
+    .wpn-pick-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .dialog-card { width: min(560px, 92vw); }
+    .dialog-layout { display: flex; gap: 14px; align-items: flex-start; }
+    #dlg-portrait {
+      background: rgba(10, 6, 18, 0.9);
+      border: 2px solid #fbbf24;
+      border-radius: 12px;
+      flex-shrink: 0;
+    }
+    .dialog-body { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+    .dialog-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    #dlg-npc-name { font-size: 18px; color: #fbbf24; }
+    .npc-role-pill { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 700; }
+    .page-pill { margin-left: auto; color: #94a3b8; font-size: 11px; font-weight: 700; }
+    .dialog-line { font-size: 15px; line-height: 1.45; color: #f1f5f9; min-height: 46px; margin: 2px 0; }
+    .dlg-quest-box { background: rgba(251, 191, 36, 0.12); border: 1.5px solid rgba(251, 191, 36, 0.5); border-radius: 8px; padding: 8px 10px; font-size: 12px; }
+    .dlg-q-title { font-weight: 800; color: #fbbf24; margin-bottom: 3px; }
+    .dlg-q-rew { color: #4ade80; font-weight: 700; margin-top: 3px; }
+    .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+
+    .bigmap-card { width: min(760px, 94vw); }
+    #bigmapCanvas { width: 100%; height: auto; border-radius: 10px; border: 2px solid #475569; background: #09060e; }
+    .map-legend { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-top: 8px; font-size: 12px; color: #cbd5e1; }
+    .map-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+
+    @media (max-width: 720px) {
+      #quest-tracker { top: 98px; left: 8px; width: 175px; padding: 5px 7px; font-size: 11px; }
+      #hud-weapon-slot { top: 52px; right: 110px; padding: 4px 7px; font-size: 11px; }
+      .dialog-layout { flex-direction: column; align-items: center; text-align: center; }
+    }
   </style>
 </head>
 <body>
@@ -1222,7 +1421,7 @@
 
       <div style="display:flex; gap:8px; align-items:flex-start;">
         <div id="minimap-wrap" title="Multi-Room Dungeon Minimap">
-          <div id="minimap-label">ROOMS</div>
+          <div id="minimap-label">ATLAS [M]</div>
           <canvas id="minimap-canvas" width="110" height="72"></canvas>
         </div>
 
@@ -1332,7 +1531,7 @@
   <div id="title-overlay" class="overlay">
     <div class="modal-card">
       <h1 class="title-h1 gothic">GARFIELD: SANCTUARY OF LASAGNA</h1>
-      <div class="title-sub">4 Comic Eras (1980–1998) × 24 Multi-Room Dungeons • Roguelite Upgrades &amp; GameSir Ready</div>
+      <div class="title-sub">4 Non-Square Comic Mazes (1980–1998) • NPC Quests, Weapons &amp; GameSir Ready</div>
 
       <div class="sprite-loader-grid">
         <div id="drop-walk" class="sprite-dropzone" title="Click or drop 8×8 Walk/Idle sprite sheet">
@@ -1516,11 +1715,79 @@
     </div>
   </div>
 
-  <script src="js/sprites.js?v=4"></script>
-  <script src="js/story-and-dungeons.js?v=3"></script>
-  <script src="js/event-store.js?v=2"></script>
-  <script src="js/gamepad.js?v=2"></script>
-  <script src="js/touch-controls.js?v=2"></script>
-  <script src="js/game.js?v=4"></script>
+  <!-- HUD Maze Quests, Active Weapon & Pickup Overlay -->
+  <div id="quest-tracker" class="hidden" aria-label="Active Quests">
+    <div class="qt-title"><span>Level Quests</span><span id="qt-sector-pct">0% Map</span></div>
+    <div id="quest-tracker-list"></div>
+  </div>
+  <button type="button" id="hud-weapon-slot" class="hidden" title="Open Armory [Tab]">
+    <span class="wpn-ico">🗞️</span><span class="wpn-nm">Rolled Sunday Newspaper</span><span class="wpn-x">1.0x</span>
+  </button>
+  <button type="button" id="interact-prompt-btn" class="hidden">[F] Talk / Interact</button>
+  <div id="weapon-pickup-bar" class="hidden"></div>
+
+  <!-- Armory & Weapons Modal -->
+  <div id="armory-modal" class="modal hidden" role="dialog" aria-label="Garfield Armory">
+    <div class="modal-card shop-card-wrap">
+      <div class="modal-head">
+        <h2>Armory &amp; Weapon Tradeoffs</h2>
+        <button type="button" id="btn-close-armory" class="btn-small">Close [Tab]</button>
+      </div>
+      <p class="shop-subtitle">Weapons roll both Buffs (▲) and Debuffs (▼). Swap anytime to adapt to bosses.</p>
+      <div id="armory-list" class="shop-grid"></div>
+    </div>
+  </div>
+
+  <!-- NPC Click-Through Dialog Modal -->
+  <div id="dialog-modal" class="modal hidden" role="dialog" aria-label="Character Dialog">
+    <div class="modal-card dialog-card">
+      <div class="dialog-layout">
+        <canvas id="dlg-portrait" width="96" height="96"></canvas>
+        <div class="dialog-body">
+          <div class="dialog-meta">
+            <strong id="dlg-npc-name">Odie</strong>
+            <span id="dlg-npc-role" class="npc-role-pill">Scout</span>
+            <span id="dlg-page-pill" class="page-pill">Page 1 / 3</span>
+          </div>
+          <p id="dlg-line-text" class="dialog-line"></p>
+          <div id="dlg-quest-box" class="dlg-quest-box hidden"></div>
+          <div class="dialog-actions">
+            <button type="button" id="btn-dlg-next" class="shop-buy-btn">Next ▶ [Space / F]</button>
+            <button type="button" id="btn-dlg-close" class="btn-small">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full Dungeon Maze Atlas Modal -->
+  <div id="bigmap-modal" class="modal hidden" role="dialog" aria-label="Dungeon Atlas Map">
+    <div class="modal-card bigmap-card">
+      <div class="modal-head">
+        <h2>Maze Atlas &amp; Fog of War [M]</h2>
+        <button type="button" id="btn-close-bigmap" class="btn-small">Close</button>
+      </div>
+      <canvas id="bigmapCanvas" width="720" height="540"></canvas>
+      <div class="map-legend">
+        <span><i style="background:#f97316"></i>Garfield</span>
+        <span><i style="background:#38bdf8"></i>NPCs</span>
+        <span><i style="background:#fbbf24"></i>Quest Relics</span>
+        <span><i style="background:#c084fc"></i>Weapons</span>
+        <span><i style="background:#ef4444"></i>Boss / Locked Gate</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/sprites.js?v=5"></script>
+  <script src="js/maze-builder.js?v=1"></script>
+  <script src="js/textures.js?v=1"></script>
+  <script src="js/weapons.js?v=1"></script>
+  <script src="js/dialogs-and-quests.js?v=1"></script>
+  <script src="js/story-and-dungeons.js?v=5"></script>
+  <script src="js/levels/level1-jons-house.js?v=1"></script>
+  <script src="js/event-store.js?v=5"></script>
+  <script src="js/gamepad.js?v=3"></script>
+  <script src="js/touch-controls.js?v=3"></script>
+  <script src="js/game.js?v=5"></script>
 </body>
 </html>
