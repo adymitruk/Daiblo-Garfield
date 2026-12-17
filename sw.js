@@ -1,4 +1,4 @@
-const CACHE_NAME = 'diablo-garfield-v3';
+const CACHE_NAME = 'diablo-garfield-v4';
 
 const CORE_ASSETS = [
   './',
@@ -11,6 +11,7 @@ const CORE_ASSETS = [
   './js/dialogs-and-quests.js',
   './js/story-and-dungeons.js',
   './js/levels/level1-jons-house.js',
+  './js/levels/level2-abu-dhabi.js',
   './js/event-store.js',
   './js/gamepad.js',
   './js/touch-controls.js',
@@ -24,6 +25,7 @@ const CORE_ASSETS = [
 
 const SPRITE_ASSETS = [
   './backgrounds/bg-level-1.jpg',
+  './backgrounds/bg-level-2.jpg',
   './sprites/garfield-walk.jpg',
   './sprites/garfield-jump.jpg',
   './sprites/garfield-swipe.jpg',
