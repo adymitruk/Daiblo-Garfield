@@ -1,11 +1,22 @@
 /* =========================================================================
-   MOBILE BROWSER DETECTION & MULTI-TOUCH VIRTUAL CONTROLS
+   MOBILE & FOLDABLE DETECTION + MULTI-TOUCH VIRTUAL CONTROLS (POINTER EVENTS)
    ========================================================================= */
+const POSTURE_CLASSES = [
+  'posture-portrait',
+  'posture-landscape',
+  'posture-cover',
+  'posture-unfolded',
+  'posture-dual-horizontal',
+  'posture-flex'
+];
+
 const TouchControls = {
   isMobile: false,
   enabled: false,
   userForced: null, // null | true | false
-  joyTouchId: null,
+  forceFlex: false,
+  posture: 'posture-portrait',
+  joyPointerId: null,
   joyOriginX: 0,
   joyOriginY: 0,
   maxRadius: 46,
@@ -19,11 +30,77 @@ const TouchControls = {
     const ua = navigator.userAgent || '';
     if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(ua)) return true;
     if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) return true;
-    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches &&
-      ('ontouchstart' in window || navigator.maxTouchPoints > 0)) {
-      return true;
+    if (window.matchMedia) {
+      const coarse = window.matchMedia('(pointer: coarse)').matches;
+      const fine = window.matchMedia('(pointer: fine)').matches;
+      if (coarse && !fine) return true;
     }
     return false;
+  },
+
+  detectPosture() {
+    const w = window.innerWidth || 800;
+    const h = window.innerHeight || 600;
+
+    if (this.forceFlex) return 'posture-flex';
+
+    // 1. W3C Viewport Segments / CSS Bridging for Foldables
+    try {
+      const segs = window.viewport && window.viewport.segments;
+      if (segs && segs.length >= 2) {
+        if (Math.abs(segs[0].top - segs[1].top) > 10) return 'posture-flex';
+        if (Math.abs(segs[0].left - segs[1].left) > 10) return 'posture-dual-horizontal';
+      }
+    } catch (_) {}
+
+    if (window.matchMedia) {
+      try {
+        if (window.matchMedia('(vertical-viewport-segments: 2)').matches) return 'posture-flex';
+        if (window.matchMedia('(horizontal-viewport-segments: 2)').matches) return 'posture-dual-horizontal';
+      } catch (_) {}
+    }
+
+    // 2. W3C Device Posture API
+    try {
+      if (navigator.devicePosture && navigator.devicePosture.type === 'folded' && h >= w * 0.72) {
+        return 'posture-flex';
+      }
+    } catch (_) {}
+
+    // 3. Responsive Foldable Heuristics (Cover Screen vs Unfolded Tablet)
+    const minDim = Math.min(w, h);
+    const ratio = w / Math.max(1, h);
+    if (minDim >= 600 && ratio >= 0.72 && ratio <= 1.38) {
+      return 'posture-unfolded';
+    }
+    if (w <= 380 && h > w) {
+      return 'posture-cover';
+    }
+    if (w > h) {
+      return 'posture-landscape';
+    }
+    return 'posture-portrait';
+  },
+
+  syncPosture() {
+    const next = this.detectPosture();
+    const changed = this.posture !== next;
+    this.posture = next;
+
+    POSTURE_CLASSES.forEach(cls => document.body.classList.remove(cls));
+    if (this.enabled) {
+      document.body.classList.add(next);
+    }
+
+    const flexBtn = document.getElementById('flex-toggle-btn');
+    if (flexBtn) {
+      flexBtn.classList.toggle('hidden', !this.enabled);
+      flexBtn.classList.toggle('touch-on', next === 'posture-flex');
+    }
+
+    if (changed && typeof resizeCanvas === 'function') {
+      resizeCanvas();
+    }
   },
 
   setEnabled(flag, fromUser = false) {
@@ -34,12 +111,17 @@ const TouchControls = {
     const btn = document.getElementById('touch-toggle-btn');
     if (btn) {
       btn.classList.toggle('touch-on', this.enabled);
-      btn.textContent = this.enabled ? '📱 Touch On' : '📱 Touch';
+      const lbl = btn.querySelector('.btn-label');
+      if (lbl) lbl.textContent = this.enabled ? 'Touch On' : 'Touch';
+      else btn.textContent = this.enabled ? '📱 Touch On' : '📱 Touch';
     }
 
     if (!this.enabled) {
+      this.forceFlex = false;
       this.resetInput();
     }
+    this.syncPosture();
+    if (typeof resizeCanvas === 'function') resizeCanvas();
     this.syncHUD();
   },
 
@@ -53,12 +135,27 @@ const TouchControls = {
     }
   },
 
+  toggleFlex() {
+    if (!this.enabled) this.setEnabled(true, true);
+    this.forceFlex = !this.forceFlex;
+    this.syncPosture();
+    if (typeof resizeCanvas === 'function') resizeCanvas();
+    if (typeof showToast === 'function') {
+      showToast(
+        this.forceFlex ? '📐 Foldable Flex Deck Enabled' : '📐 Standard Mobile Layout',
+        'rarity-magic'
+      );
+    }
+  },
+
   resetInput() {
-    this.joyTouchId = null;
+    this.joyPointerId = null;
     this.moveX = 0;
     this.moveY = 0;
     this.swipeHeld = false;
+    const base = document.getElementById('touch-joy-base');
     const knob = document.getElementById('touch-joy-knob');
+    if (base) base.style.transform = 'translate(0px, 0px)';
     if (knob) knob.style.transform = 'translate(0px, 0px)';
     document.querySelectorAll('.touch-btn.pressed').forEach(el => el.classList.remove('pressed'));
   },
@@ -102,8 +199,30 @@ const TouchControls = {
       toggleBtn.addEventListener('click', () => this.toggle());
     }
 
-    // Auto-enable on hybrid touch devices unless user explicitly turned touch off
-    window.addEventListener('touchstart', () => {
+    const flexBtn = document.getElementById('flex-toggle-btn');
+    if (flexBtn) {
+      flexBtn.addEventListener('click', () => this.toggleFlex());
+    }
+
+    window.addEventListener('resize', () => this.syncPosture());
+    window.addEventListener('orientationchange', () => setTimeout(() => this.syncPosture(), 60));
+
+    if (navigator.devicePosture && navigator.devicePosture.addEventListener) {
+      try {
+        navigator.devicePosture.addEventListener('change', () => this.syncPosture());
+      } catch (_) {}
+    }
+    if (window.matchMedia) {
+      ['(vertical-viewport-segments: 2)', '(horizontal-viewport-segments: 2)'].forEach(q => {
+        try {
+          window.matchMedia(q).addEventListener('change', () => this.syncPosture());
+        } catch (_) {}
+      });
+    }
+
+    // Auto-enable on hybrid touch devices when an actual touch pointer occurs
+    window.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') return;
       this.lastTouchTime = performance.now();
       if (!this.enabled && this.userForced !== false) {
         this.isMobile = true;
@@ -111,82 +230,85 @@ const TouchControls = {
       }
     }, { passive: true });
 
-    // Multi-touch analog left-thumb joystick
+    // Floating-origin analog left-thumb joystick via Pointer Events
     const joyZone = document.getElementById('touch-joy-zone');
     const joyBase = document.getElementById('touch-joy-base');
     if (joyZone && joyBase) {
-      joyZone.addEventListener('touchstart', (e) => {
-        if (!this.enabled) return;
+      joyZone.addEventListener('pointerdown', (e) => {
+        if (!this.enabled || this.joyPointerId !== null) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
         e.preventDefault();
         e.stopPropagation();
         this.lastTouchTime = performance.now();
         if (typeof sfx !== 'undefined') sfx.ensure();
-        if (this.joyTouchId === null && e.changedTouches.length > 0) {
-          const t = e.changedTouches[0];
-          const rect = joyBase.getBoundingClientRect();
-          this.joyTouchId = t.identifier;
-          this.joyOriginX = rect.left + rect.width / 2;
-          this.joyOriginY = rect.top + rect.height / 2;
-          this._updateJoystickFromPoint(t.clientX, t.clientY);
-        }
-      }, { passive: false });
+        this.joyPointerId = e.pointerId;
+        try { joyZone.setPointerCapture(e.pointerId); } catch (_) {}
 
-      joyZone.addEventListener('touchmove', (e) => {
-        if (!this.enabled || this.joyTouchId === null) return;
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          const t = e.changedTouches[i];
-          if (t.identifier === this.joyTouchId) {
-            e.preventDefault();
-            e.stopPropagation();
-            this.lastTouchTime = performance.now();
-            this._updateJoystickFromPoint(t.clientX, t.clientY);
-            break;
-          }
-        }
-      }, { passive: false });
+        const zoneRect = joyZone.getBoundingClientRect();
+        const centerX = zoneRect.left + zoneRect.width / 2;
+        const centerY = zoneRect.top + zoneRect.height / 2;
+        const offX = Math.max(-28, Math.min(28, e.clientX - centerX));
+        const offY = Math.max(-28, Math.min(28, e.clientY - centerY));
+        joyBase.style.transform = `translate(${offX.toFixed(1)}px, ${offY.toFixed(1)}px)`;
+
+        this.joyOriginX = centerX + offX;
+        this.joyOriginY = centerY + offY;
+        this._updateJoystickFromPoint(e.clientX, e.clientY);
+      });
+
+      joyZone.addEventListener('pointermove', (e) => {
+        if (!this.enabled || e.pointerId !== this.joyPointerId) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.lastTouchTime = performance.now();
+        this._updateJoystickFromPoint(e.clientX, e.clientY);
+      });
 
       const endJoy = (e) => {
-        if (this.joyTouchId === null) return;
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          if (e.changedTouches[i].identifier === this.joyTouchId) {
-            e.preventDefault();
-            e.stopPropagation();
-            this.joyTouchId = null;
-            this.moveX = 0;
-            this.moveY = 0;
-            const knob = document.getElementById('touch-joy-knob');
-            if (knob) knob.style.transform = 'translate(0px, 0px)';
-            break;
-          }
-        }
+        if (e.pointerId !== this.joyPointerId) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.joyPointerId = null;
+        this.moveX = 0;
+        this.moveY = 0;
+        joyBase.style.transform = 'translate(0px, 0px)';
+        const knob = document.getElementById('touch-joy-knob');
+        if (knob) knob.style.transform = 'translate(0px, 0px)';
       };
-      joyZone.addEventListener('touchend', endJoy, { passive: false });
-      joyZone.addEventListener('touchcancel', endJoy, { passive: false });
+      joyZone.addEventListener('pointerup', endJoy);
+      joyZone.addEventListener('pointercancel', endJoy);
     }
 
-    // Right-thumb action cluster
+    // Right-thumb action cluster via Pointer Events
+    const activeActionPointers = new Map();
     const bindAction = (id, onDown, onUp = null) => {
       const el = document.getElementById(id);
       if (!el) return;
-      el.addEventListener('touchstart', (e) => {
+      el.addEventListener('pointerdown', (e) => {
         if (!this.enabled) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
         e.preventDefault();
         e.stopPropagation();
         this.lastTouchTime = performance.now();
         if (typeof sfx !== 'undefined') sfx.ensure();
+        activeActionPointers.set(el, e.pointerId);
+        try { el.setPointerCapture(e.pointerId); } catch (_) {}
         this._vibrate(14);
         el.classList.add('pressed');
         onDown();
-      }, { passive: false });
+      });
 
       const release = (e) => {
+        const trackedId = activeActionPointers.get(el);
+        if (trackedId !== undefined && e.pointerId !== trackedId) return;
         e.preventDefault();
         e.stopPropagation();
+        activeActionPointers.delete(el);
         el.classList.remove('pressed');
         if (onUp) onUp();
       };
-      el.addEventListener('touchend', release, { passive: false });
-      el.addEventListener('touchcancel', release, { passive: false });
+      el.addEventListener('pointerup', release);
+      el.addEventListener('pointercancel', release);
     };
 
     bindAction('touch-btn-claw', () => {
@@ -254,3 +376,108 @@ const TouchControls = {
     return (performance.now() - this.lastTouchTime) < 450;
   }
 };
+
+/* =========================================================================
+   ANDROID PWA SERVICE WORKER & INSTALL PROMPT CONTROLLER
+   ========================================================================= */
+const PWAInstaller = {
+  deferredPrompt: null,
+  installed: false,
+  swRegistration: null,
+  _initialized: false,
+
+  isStandalone() {
+    return (
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true ||
+      document.referrer.startsWith('android-app://')
+    );
+  },
+
+  isAndroid() {
+    return /Android/i.test(navigator.userAgent || '');
+  },
+
+  syncUI() {
+    const standalone = this.installed || this.isStandalone();
+    const hasPrompt = Boolean(this.deferredPrompt) && !standalone;
+
+    const hudBtn = document.getElementById('install-btn');
+    const titleBtn = document.getElementById('install-title-btn');
+    const hintEl = document.getElementById('android-install-hint');
+
+    if (hudBtn) hudBtn.classList.toggle('hidden', !hasPrompt);
+    if (titleBtn) titleBtn.classList.toggle('hidden', !hasPrompt);
+    if (hintEl) hintEl.classList.toggle('hidden', !(this.isAndroid() && !standalone && !hasPrompt));
+  },
+
+  async promptInstall() {
+    if (!this.deferredPrompt) {
+      if (typeof showToast === 'function') {
+        showToast('📲 Open browser menu (⋮) → Install app / Add to Home screen', 'rarity-magic');
+      }
+      return false;
+    }
+    const promptEvent = this.deferredPrompt;
+    this.deferredPrompt = null;
+    this.syncUI();
+    try {
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      if (choice && choice.outcome === 'accepted') {
+        this.installed = true;
+        if (typeof showToast === 'function') {
+          showToast('📲 Installing Garfield: Sanctuary of Lasagna...', 'rarity-legendary');
+        }
+      }
+    } catch (_) {}
+    this.syncUI();
+    return true;
+  },
+
+  init() {
+    if (this._initialized) return;
+    this._initialized = true;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      this.deferredPrompt = e;
+      this.syncUI();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      this.deferredPrompt = null;
+      this.installed = true;
+      this.syncUI();
+      if (typeof showToast === 'function') {
+        showToast('✅ Garfield: Sanctuary of Lasagna installed!', 'rarity-legendary');
+      }
+    });
+
+    if (window.matchMedia) {
+      try {
+        const mq = window.matchMedia('(display-mode: standalone)');
+        mq.addEventListener('change', () => this.syncUI());
+      } catch (_) {}
+    }
+
+    const bindBtn = (id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', () => this.promptInstall());
+    };
+    bindBtn('install-btn');
+    bindBtn('install-title-btn');
+
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('./sw.js', { scope: './' })
+        .then((reg) => {
+          this.swRegistration = reg;
+        })
+        .catch(() => {});
+    }
+
+    this.syncUI();
+  }
+};
+
+PWAInstaller.init();

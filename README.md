@@ -12,9 +12,11 @@ An isometric Diablo-style ARPG × Super Mario platformer across **4 comic eras �
   - **Level 2 (1985–1989):** *Abu Dhabi Mailroom & Nermal's Citadel* — Packing Plant, Binky's "Heyyy Kids!" Studio, Splat-Spiders, *SPLUT* Pies, Arlene's Alley, Boss: **Nermal**.
   - **Level 3 (1990–1994):** *Dr. Liz's Vet Clinic & Irma's Diner* — Carrier Trap, Herman Post's Mail Route, Irma's Mystery Meat, Polka-Dot Date, 3 AM Curtain-Climbing, Boss: **Dr. Liz Wilson**.
   - **Level 4 (1995–1998):** *Sanctuary of Eternal Monday* — Dreaded Raisins, Coffee Deprivation Abyss, Big Fat Hairy Deal, 1998 Anniversary Spire, Alarm Clock Antechamber, Final Boss: **Lord Monday**.
-- **12 Sprite Sheets (`sprites/`):**
+- **18 Sprite Sheets (`sprites/`):**
   - 4× `8×8` Garfield action sheets (`garfield-{walk,jump,swipe,slam}.jpg`) with IndexedDB custom dropzone overrides.
-  - 8× `4×4` comic strip character sheets (`char-{odie,nermal,jon,binky,mailman,liz,arlene,lord-monday}.jpg`).
+  - 5× `8×8` enemy sheets (`enemy-{imp,scale,spider,raisin,skeleton}.jpg`), 8× comic cast sheets (`char-{odie,nermal,jon,binky,mailman,liz,arlene,lord-monday}.jpg`), and 2×2 comic lasagna splat decals (`lasagna-splat.jpg`).
+- **3D Topological Platform Depth & Responsive Physics:**
+  - Exact 3D isometric depth sorting across all raised blocks, walls, and entities on all 4 sides, smooth movement & turn inertia, enemy defeat tumble/squish animations, and parabolic bouncing loot pop-ups.
 - **Roguelite Difficulty, Level-Up Perks & Jon's Kitchen Upgrade Shop:**
   - Draft 1 of 3 in-run perks on every Level Up (`1/2/3`, Click, or Gamepad).
   - Bank Lasagna Coins (`🪙`) across runs to buy 8 permanent upgrades at **Jon's Kitchen Upgrade Counter** and unlock Level 1–4 starting checkpoints.
@@ -23,9 +25,9 @@ An isometric Diablo-style ARPG × Super Mario platformer across **4 comic eras �
   - `event-model.emd.md` models 5 workflows, 4 UI swimlanes, and 5 service swimlanes, validated with 0 Information Correctness issues via `emd` (`analyze_board`).
 - **Bluetooth / GameSir Controller Support:**
   - Full HTML5 Gamepad API support (Standard XInput & GameSir HID toggle via `🎮 Pad`), analog left stick, D-Pad / POV-hat, right-stick aiming, dual-rumble haptics, and modal navigation.
-- **Mobile Browser Detection & Multi-Touch Controls:**
-  - Automatically detects phones, tablets (including iPadOS), and coarse-pointer touch browsers, enabling an analog left-thumb virtual joystick and right-thumb action cluster (`Swipe`, `Jump`, `Slam`, `Dash`, `Potion`).
-  - Includes a manual `📱 Touch` HUD toggle for hybrid touchscreen laptops and responsive portrait/landscape safe-area layouts.
+- **Phone, Foldable & Android PWA Install Support:**
+  - Floating-origin Pointer Events joystick + 5 ergonomic action buttons (`Swipe`, `Jump`, `Slam`, `Dash`, `Potion`) with posture-aware layouts for portrait, cover screen, landscape, unfolded tablet, dual-screen, and Flex tabletop controller deck (`📐 Flex`).
+  - Installable standalone Android PWA (`manifest.json` + `sw.js` offline asset/sprite cache + `📲 Install` prompt when supported).
 
 ## Controls
 

@@ -80,6 +80,12 @@ const ctx = canvas.getContext('2d');
 
 const TILE_W = 68;
 const TILE_H = 34;
+const PLAYER_RADIUS = 0.26;
+const PLAYER_SUPPORT_RADIUS = 0.18;
+const ENEMY_RADIUS = 0.24;
+const ENEMY_SUPPORT_RADIUS = 0.18;
+const BOSS_RADIUS = 0.36;
+const BOSS_SUPPORT_RADIUS = 0.22;
 
 let currentDungeon = null;
 let currentRoom = null;
@@ -94,14 +100,21 @@ let enemyProjectiles = [];
 
 let camX = 0;
 let camY = 0;
+let viewW = window.innerWidth;
+let viewH = window.innerHeight;
+let viewDpr = Math.min(window.devicePixelRatio || 1, 2);
+let viewScale = 1;
+let viewportCenterX = viewW / 2;
+let viewportCenterY = viewH / 2;
 let screenShake = 0;
 let levelUpTimer = 0;
+let pendingPerkDelay = 0;
 let roomTransitionCooldown = 0;
 
 const player = {
   x: 9.0, y: 9.0, z: 0,
   vx: 0, vy: 0, vz: 0,
-  dirRow: 0, animFrame: 0, animTimer: 0,
+  dirRow: 0, facingAngle: Math.PI / 2, animFrame: 0, animTimer: 0,
   jumpsLeft: 2, grounded: true,
   takeoffTimer: 0, landTimer: 0,
   invuln: 0,
@@ -137,6 +150,90 @@ function getTile(wx, wy) {
 
 function getFloorZ(wx, wy) {
   return getTile(wx, wy) === 1 ? 26 : 0;
+}
+
+function getSupportFloorZ(wx, wy, radius = PLAYER_SUPPORT_RADIUS) {
+  if (!currentRoom) return 0;
+  const minTx = Math.floor(wx - radius);
+  const maxTx = Math.floor(wx + radius);
+  const minTy = Math.floor(wy - radius);
+  const maxTy = Math.floor(wy + radius);
+  let maxZ = 0;
+  for (let ty = minTy; ty <= maxTy; ty++) {
+    for (let tx = minTx; tx <= maxTx; tx++) {
+      if (tx < 0 || ty < 0 || tx >= ROOM_SIZE || ty >= ROOM_SIZE) continue;
+      if (currentRoom.map[ty][tx] === 1) {
+        maxZ = 26;
+      }
+    }
+  }
+  return maxZ;
+}
+
+function canStandAt(wx, wy, wz, radius = PLAYER_RADIUS, avoidLava = false) {
+  if (!currentRoom) return false;
+  if (wx < 0.35 || wy < 0.35 || wx > ROOM_SIZE - 0.35 || wy > ROOM_SIZE - 0.35) return false;
+  const minTx = Math.floor(wx - radius);
+  const maxTx = Math.floor(wx + radius);
+  const minTy = Math.floor(wy - radius);
+  const maxTy = Math.floor(wy + radius);
+  for (let ty = minTy; ty <= maxTy; ty++) {
+    for (let tx = minTx; tx <= maxTx; tx++) {
+      if (tx < 0 || ty < 0 || tx >= ROOM_SIZE || ty >= ROOM_SIZE) return false;
+      const t = currentRoom.map[ty][tx];
+      if (t === 4) return false;
+      if (avoidLava && t === 2) return false;
+      if (t === 1 && wz < 22) return false;
+    }
+  }
+  return true;
+}
+
+function depenetrateFromSolids(ent, radius) {
+  if (!currentRoom) return;
+  for (let pass = 0; pass < 2; pass++) {
+    const minTx = Math.floor(ent.x - radius);
+    const maxTx = Math.floor(ent.x + radius);
+    const minTy = Math.floor(ent.y - radius);
+    const maxTy = Math.floor(ent.y + radius);
+    let bestShiftX = 0;
+    let bestShiftY = 0;
+    let minMag = Infinity;
+
+    for (let ty = minTy; ty <= maxTy; ty++) {
+      for (let tx = minTx; tx <= maxTx; tx++) {
+        const outOfBounds = tx < 0 || ty < 0 || tx >= ROOM_SIZE || ty >= ROOM_SIZE;
+        const t = outOfBounds ? 4 : currentRoom.map[ty][tx];
+        const blocks = (t === 4) || (t === 1 && ent.z < 22);
+        if (!blocks) continue;
+
+        const left = tx - radius - ent.x;
+        const right = (tx + 1 + radius) - ent.x;
+        const top = ty - radius - ent.y;
+        const bottom = (ty + 1 + radius) - ent.y;
+
+        const pushX = Math.abs(left) < Math.abs(right) ? left : right;
+        const pushY = Math.abs(top) < Math.abs(bottom) ? top : bottom;
+        if (Math.abs(pushX) < Math.abs(pushY)) {
+          if (Math.abs(pushX) > 0 && Math.abs(pushX) < minMag) {
+            minMag = Math.abs(pushX);
+            bestShiftX = pushX + Math.sign(pushX) * 0.002;
+            bestShiftY = 0;
+          }
+        } else {
+          if (Math.abs(pushY) > 0 && Math.abs(pushY) < minMag) {
+            minMag = Math.abs(pushY);
+            bestShiftX = 0;
+            bestShiftY = pushY + Math.sign(pushY) * 0.002;
+          }
+        }
+      }
+    }
+
+    if (minMag === Infinity) break;
+    ent.x = Math.max(0.35, Math.min(ROOM_SIZE - 0.35, ent.x + bestShiftX));
+    ent.y = Math.max(0.35, Math.min(ROOM_SIZE - 0.35, ent.y + bestShiftY));
+  }
 }
 
 function getActiveSpriteAndFrame() {
@@ -181,8 +278,9 @@ function loadDungeon(levelIdx, dungeonIdx, emitStart = false) {
   }
 
   Object.assign(player, {
-    x: 9.0, y: 9.0, z: getFloorZ(9.0, 9.0),
+    x: 9.0, y: 9.0, z: getSupportFloorZ(9.0, 9.0, PLAYER_SUPPORT_RADIUS),
     vx: 0, vy: 0, vz: 0,
+    facingAngle: Math.PI / 2, clawAngle: Math.PI / 2, dirRow: 0,
     jumpsLeft: 2, grounded: true, moveTarget: null
   });
   particles = [];
@@ -190,6 +288,7 @@ function loadDungeon(levelIdx, dungeonIdx, emitStart = false) {
   shockwaves = [];
   afterimages = [];
   enemyProjectiles = [];
+  pendingPerkDelay = 0;
   roomTransitionCooldown = 0.4;
 
   const p0 = isoToScreen(player.x, player.y, 0);
@@ -234,6 +333,7 @@ function enterRoom(targetIdx, enteredFromDir) {
   particles = [];
   shockwaves = [];
   afterimages = [];
+  pendingPerkDelay = 0;
   roomTransitionCooldown = 0.45;
 
   if (enteredFromDir === 'N') { player.x = 9.0; player.y = 2.6; }
@@ -242,11 +342,18 @@ function enterRoom(targetIdx, enteredFromDir) {
   else if (enteredFromDir === 'E') { player.x = ROOM_SIZE - 2.6; player.y = 9.0; }
   else { player.x = 9.0; player.y = 9.0; }
 
-  player.z = getFloorZ(player.x, player.y);
+  player.z = getSupportFloorZ(player.x, player.y, PLAYER_SUPPORT_RADIUS);
   player.vx = 0;
   player.vy = 0;
   player.vz = 0;
   player.moveTarget = null;
+  if (enteredFromDir === 'N') player.facingAngle = Math.PI / 2;
+  else if (enteredFromDir === 'S') player.facingAngle = -Math.PI / 2;
+  else if (enteredFromDir === 'W') player.facingAngle = 0;
+  else if (enteredFromDir === 'E') player.facingAngle = Math.PI;
+  player.clawAngle = player.facingAngle;
+  const initShift = ((player.facingAngle - Math.PI / 2) + Math.PI * 4) % (Math.PI * 2);
+  player.dirRow = Math.round(initShift / (Math.PI / 4)) % 8;
 
   const p0 = isoToScreen(player.x, player.y, 0);
   camX = p0.x;
@@ -337,13 +444,33 @@ function spawnLoot(x, y, z, guaranteedRare = false) {
   } else {
     item = { kind: 'potion', name: 'Espresso Flask (+1 Potion)', rarity: 'magic', color: '#60a5fa', icon: '🧪', coins: Math.round(baseCoins * 0.6) };
   }
-  currentRoom.lootDrops.push({ ...item, x, y, z: z + 14, vz: 160, bob: Math.random() * Math.PI * 2 });
+
+  const outX = x - player.x;
+  const outY = y - player.y;
+  const outLen = Math.hypot(outX, outY);
+  const baseAng = outLen > 0.08 ? Math.atan2(outY, outX) : Math.random() * Math.PI * 2;
+  const spreadAng = baseAng + (Math.random() - 0.5) * 0.9;
+  const tossSpd = 1.45 + Math.random() * 0.75;
+
+  currentRoom.lootDrops.push({
+    ...item,
+    x, y, z: z + 10,
+    vx: Math.cos(spreadAng) * tossSpd,
+    vy: Math.sin(spreadAng) * tossSpd,
+    vz: 265,
+    bob: Math.random() * Math.PI * 2,
+    age: 0,
+    spawnDuration: 0.45,
+    pickupDelay: 0.58,
+    bounced: false
+  });
+  spawnParticles(x, y, z + 14, item.color, 12);
 }
 
 let activePerkChoices = [];
 let selectedPerkIdx = 0;
 
-function grantCombatXP(xp) {
+function grantCombatXP(xp, deferModal = false) {
   const h = ReadModels.DungeonHUDView;
   CommandHandler.dispatch('GrantCombatXP', {
     runId: ReadModels.SessionView.runId,
@@ -362,7 +489,11 @@ function grantCombatXP(xp) {
     levelUpTimer = 1.8;
     sfx.levelUp();
     GamepadController.rumble(220, 0.45, 0.55);
-    openPerkModal();
+    if (deferModal) {
+      pendingPerkDelay = Math.max(pendingPerkDelay, 0.65);
+    } else {
+      openPerkModal();
+    }
   }
 }
 
@@ -656,8 +787,8 @@ function executeLasagnaSlamImpact() {
   GamepadController.rumble(180, 0.65, 0.85);
   const h = ReadModels.DungeonHUDView;
   const radius = 4.4 + (h.slamRadiusBonus || 0);
-  const floorZ = getFloorZ(player.x, player.y);
-  shockwaves.push({ x: player.x, y: player.y, z: floorZ + 6, r: 0.4, maxR: radius, friendly: true, color: '#dc2626', style: 'splat' });
+  const floorZ = getSupportFloorZ(player.x, player.y, 0.16);
+  shockwaves.push({ x: player.x, y: player.y, z: floorZ + 4, r: 0.4, maxR: radius, friendly: true, color: '#dc2626', style: 'splat' });
   currentRoom.splatDecals.push({
     x: player.x,
     y: player.y,
@@ -675,6 +806,7 @@ function executeLasagnaSlamImpact() {
 
   const dmg = Math.round(h.atk * 1.85 * (h.slamMult || 1));
   currentRoom.enemies.forEach(e => {
+    if (e.dying) return;
     const dx = e.x - player.x;
     const dy = e.y - player.y;
     const dist = Math.hypot(dx, dy);
@@ -682,8 +814,8 @@ function executeLasagnaSlamImpact() {
       if (dist > 0.1) {
         const nx = e.x + (dx / dist) * 1.25;
         const ny = e.y + (dy / dist) * 1.25;
-        if (getTile(nx, e.y) !== 4) e.x = nx;
-        if (getTile(e.x, ny) !== 4) e.y = ny;
+        if (canStandAt(nx, e.y, e.z, ENEMY_RADIUS, true)) e.x = nx;
+        if (canStandAt(e.x, ny, e.z, ENEMY_RADIUS, true)) e.y = ny;
       }
       e.vz = 190;
       damageEnemy(e, dmg);
@@ -727,7 +859,7 @@ function doDrinkPotion() {
 }
 
 function damageEnemy(e, rawDmg, isStomp = false) {
-  if (e.hp <= 0) return;
+  if (e.hp <= 0 || e.dying) return;
   const h = ReadModels.DungeonHUDView;
   const dmg = Math.round(rawDmg * (e.isElite ? (h.bossDmgMult || 1) : 1));
   e.hp -= dmg;
@@ -737,6 +869,24 @@ function damageEnemy(e, rawDmg, isStomp = false) {
 
   if (e.hp <= 0) {
     const coins = Math.round(e.coins * (h.coinMult || 1));
+    const dx = e.x - player.x;
+    const dy = e.y - player.y;
+    const dLen = Math.hypot(dx, dy) || 1;
+
+    e.hp = 0;
+    e.dying = true;
+    e.deathTimer = 0;
+    e.deathDuration = e.isElite ? 0.68 : 0.52;
+    e.deathStyle = isStomp ? 'pancake' : 'tumble';
+    e.deathVx = (dx / dLen) * (isStomp ? 0.9 : 2.6);
+    e.deathVy = (dy / dLen) * (isStomp ? 0.9 : 2.6);
+    e.vz = isStomp ? 45 : 210;
+    e.deathSpin = (Math.random() < 0.5 ? -1 : 1) * (isStomp ? 1.8 : 7.5);
+    e.pendingCoins = coins;
+    e.pendingXp = e.xp;
+
+    spawnFloatingText(e.x, e.y, e.z + 52, isStomp ? 'SQUISH!' : 'KO!', '#fde047');
+    spawnParticles(e.x, e.y, e.z + 18, e.color, 12);
     CommandHandler.dispatch('DefeatEnemy', {
       runId: ReadModels.SessionView.runId,
       enemyId: e.id,
@@ -744,15 +894,12 @@ function damageEnemy(e, rawDmg, isStomp = false) {
       xpAwarded: e.xp,
       coinsDropped: coins
     });
-    spawnFloatingText(e.x, e.y, e.z + 62, `+${coins} 🪙`, '#fde047');
-    spawnLoot(e.x, e.y, e.z, e.isElite);
-    grantCombatXP(e.xp);
   }
 }
 
 function damageBoss(rawDmg) {
   const b = currentRoom && currentRoom.boss;
-  if (!b || b.hp <= 0) return;
+  if (!b || b.hp <= 0 || b.dying) return;
   const h = ReadModels.DungeonHUDView;
   const dmg = Math.round(rawDmg * (h.bossDmgMult || 1));
   b.hp = Math.max(0, b.hp - dmg);
@@ -761,38 +908,16 @@ function damageBoss(rawDmg) {
   spawnParticles(b.x, b.y, b.z + 32, '#ef4444', 12);
 
   if (b.hp <= 0) {
+    b.dying = true;
+    b.deathTimer = 0;
+    b.deathDuration = 1.15;
+    b.deathBurstTimer = 0;
+    b.hitFlash = 0.25;
+    b.vz = 220;
+    screenShake = 0.5;
     sfx.victory();
-    screenShake = 0.45;
-    GamepadController.rumble(240, 0.55, 0.75);
-    spawnParticles(b.x, b.y, b.z + 30, '#fde047', 40);
-
-    const coins = Math.round(b.coins * (h.coinMult || 1));
-    CommandHandler.dispatch('DefeatLevelBoss', {
-      runId: ReadModels.SessionView.runId,
-      levelNum: currentLevelIdx + 1,
-      bossName: b.name,
-      xpAwarded: b.xp,
-      coinsDropped: coins
-    });
-    grantCombatXP(b.xp);
-
-    if (currentLevelIdx + 1 < LEVELS.length) {
-      const nextLvl = currentLevelIdx + 2;
-      CommandHandler.dispatch('UnlockLevelCheckpoint', {
-        levelNum: currentLevelIdx + 1,
-        unlockedLevel: nextLvl
-      });
-      showToast(`🏆 ${b.name} Defeated! Level ${nextLvl} Unlocked!`, 'rarity-legendary');
-      setTimeout(() => {
-        if (ReadModels.SessionView.status === 'PLAYING') {
-          h.hp = h.maxHp;
-          h.mp = h.maxMp;
-          loadDungeon(currentLevelIdx + 1, 0, false);
-        }
-      }, 1700);
-    } else {
-      finishRun('VICTORY', true);
-    }
+    GamepadController.rumble(260, 0.65, 0.85);
+    spawnFloatingText(b.x, b.y, b.z + 82, 'DEFEATED!', '#fde047');
   }
 }
 
@@ -813,6 +938,7 @@ function hurtPlayer(dmg) {
 
 function finishRun(outcome, showOverlay = true) {
   if (ReadModels.SessionView.status !== 'PLAYING') return;
+  pendingPerkDelay = 0;
   const coins = ReadModels.InventoryView.runCoins || 0;
   ReadModels.SessionView.status = outcome;
 
@@ -854,6 +980,14 @@ function update(dt) {
   if (roomTransitionCooldown > 0) roomTransitionCooldown = Math.max(0, roomTransitionCooldown - dt);
   if (screenShake > 0) screenShake = Math.max(0, screenShake - dt);
   if (levelUpTimer > 0) levelUpTimer = Math.max(0, levelUpTimer - dt);
+  if (pendingPerkDelay > 0) {
+    pendingPerkDelay -= dt;
+    if (pendingPerkDelay <= 0) {
+      pendingPerkDelay = 0;
+      openPerkModal();
+      return;
+    }
+  }
   if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
   if (player.takeoffTimer > 0) player.takeoffTimer = Math.max(0, player.takeoffTimer - dt);
   if (player.landTimer > 0) player.landTimer = Math.max(0, player.landTimer - dt);
@@ -925,31 +1059,46 @@ function update(dt) {
   }
 
   const moveMult = player.slamTimer > 0 ? 0.2 : (player.swipeTimer > 0 ? 0.6 : 1);
+  let targetVx = 0;
+  let targetVy = 0;
+  let hasInput = false;
+
   if (inputMag > 0) {
     player.moveTarget = null;
     const wxDir = sxIn + syIn;
     const wyDir = syIn - sxIn;
     const wLen = Math.hypot(wxDir, wyDir) || 1;
     const spd = h.speed * inputMag * (player.dashTimer > 0 ? 2.4 : 1) * moveMult;
-    player.vx = (wxDir / wLen) * spd;
-    player.vy = (wyDir / wLen) * spd;
+    targetVx = (wxDir / wLen) * spd;
+    targetVy = (wyDir / wLen) * spd;
+    hasInput = true;
   } else if (player.moveTarget) {
     const dx = player.moveTarget.x - player.x;
     const dy = player.moveTarget.y - player.y;
     const dist = Math.hypot(dx, dy);
-    if (dist < 0.25) {
+    if (dist < 0.22) {
       player.moveTarget = null;
-      player.vx = 0;
-      player.vy = 0;
     } else {
-      const spd = h.speed * (player.dashTimer > 0 ? 2.4 : 1) * moveMult;
-      player.vx = (dx / dist) * spd;
-      player.vy = (dy / dist) * spd;
+      const arrivalRamp = Math.min(1, dist / 0.6);
+      const spd = h.speed * arrivalRamp * (player.dashTimer > 0 ? 2.4 : 1) * moveMult;
+      targetVx = (dx / dist) * spd;
+      targetVy = (dy / dist) * spd;
+      hasInput = true;
     }
+  }
+
+  // Frame-rate-independent velocity inertia
+  if (hasInput) {
+    const accelRate = player.dashTimer > 0 ? 28 : (player.grounded ? 15 : 10);
+    const blend = 1 - Math.exp(-accelRate * dt);
+    player.vx += (targetVx - player.vx) * blend;
+    player.vy += (targetVy - player.vy) * blend;
   } else {
-    player.vx *= 0.72;
-    player.vy *= 0.72;
-    if (Math.hypot(player.vx, player.vy) < 0.15) {
+    const decelRate = player.grounded ? 13 : 6;
+    const decay = Math.exp(-decelRate * dt);
+    player.vx *= decay;
+    player.vy *= decay;
+    if (Math.hypot(player.vx, player.vy) < 0.08) {
       player.vx = 0;
       player.vy = 0;
     }
@@ -958,13 +1107,28 @@ function update(dt) {
   const screenVx = (player.vx - player.vy) * (TILE_W / 2);
   const screenVy = (player.vx + player.vy) * (TILE_H / 2);
   const isMoving = Math.hypot(screenVx, screenVy) > 8;
-  if (isMoving) {
-    const ang = Math.atan2(screenVy, screenVx);
-    player.clawAngle = ang;
-    const shifted = ((ang - Math.PI / 2) + Math.PI * 2) % (Math.PI * 2);
-    player.dirRow = Math.round(shifted / (Math.PI / 4)) % 8;
+  const aimMag = Math.hypot(GamepadController.aimX, GamepadController.aimY);
 
-    player.animTimer += dt * 11 * Math.max(0.45, inputMag || 1);
+  let targetAng = null;
+  if (aimMag > 0.35 && (!isMoving || player.swipeTimer > 0)) {
+    targetAng = Math.atan2(GamepadController.aimY, GamepadController.aimX);
+  } else if (isMoving) {
+    targetAng = Math.atan2(screenVy, screenVx);
+  }
+
+  if (targetAng !== null) {
+    const cur = player.facingAngle !== undefined ? player.facingAngle : targetAng;
+    const diff = ((targetAng - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    const maxTurn = 18 * dt;
+    player.facingAngle = Math.abs(diff) <= maxTurn ? targetAng : cur + Math.sign(diff) * maxTurn;
+    player.clawAngle = player.facingAngle;
+    const shifted = ((player.facingAngle - Math.PI / 2) + Math.PI * 4) % (Math.PI * 2);
+    player.dirRow = Math.round(shifted / (Math.PI / 4)) % 8;
+  }
+
+  if (isMoving) {
+    const speedRatio = Math.hypot(player.vx, player.vy) / Math.max(1, h.speed);
+    player.animTimer += dt * 11 * Math.max(0.45, Math.min(1.25, speedRatio));
     if (player.animTimer >= 1) {
       player.animTimer -= 1;
       player.animFrame = (player.animFrame + 1) % 8;
@@ -973,29 +1137,24 @@ function update(dt) {
     player.animFrame = 0;
   }
 
-  if (Math.hypot(GamepadController.aimX, GamepadController.aimY) > 0.35) {
-    const aimAng = Math.atan2(GamepadController.aimY, GamepadController.aimX);
-    player.clawAngle = aimAng;
-    if (!isMoving || player.swipeTimer > 0) {
-      const shifted = ((aimAng - Math.PI / 2) + Math.PI * 2) % (Math.PI * 2);
-      player.dirRow = Math.round(shifted / (Math.PI / 4)) % 8;
-    }
-  }
-
-  // Horizontal movement & wall/ledge collision
-  const nextX = Math.max(0.5, Math.min(ROOM_SIZE - 0.5, player.x + player.vx * dt));
-  const nextY = Math.max(0.5, Math.min(ROOM_SIZE - 0.5, player.y + player.vy * dt));
-  if (getTile(nextX, player.y) !== 4 && (getFloorZ(nextX, player.y) <= player.z + 10)) {
+  // Horizontal movement & 4-sided wall/ledge collision
+  const nextX = Math.max(0.35, Math.min(ROOM_SIZE - 0.35, player.x + player.vx * dt));
+  if (canStandAt(nextX, player.y, player.z, PLAYER_RADIUS)) {
     player.x = nextX;
+  } else {
+    player.vx = 0;
   }
-  if (getTile(player.x, nextY) !== 4 && (getFloorZ(player.x, nextY) <= player.z + 10)) {
+  const nextY = Math.max(0.35, Math.min(ROOM_SIZE - 0.35, player.y + player.vy * dt));
+  if (canStandAt(player.x, nextY, player.z, PLAYER_RADIUS)) {
     player.y = nextY;
+  } else {
+    player.vy = 0;
   }
 
   // Vertical Mario-style gravity
   player.vz -= 1040 * dt;
   player.z += player.vz * dt;
-  const floorZ = getFloorZ(player.x, player.y);
+  const floorZ = getSupportFloorZ(player.x, player.y, PLAYER_SUPPORT_RADIUS);
 
   if (player.z <= floorZ) {
     if (!player.grounded && player.vz < -120) {
@@ -1023,6 +1182,7 @@ function update(dt) {
   } else {
     player.grounded = false;
   }
+  depenetrateFromSolids(player, PLAYER_RADIUS);
 
   // Mystery ? Blocks Headbutt check
   currentRoom.mysteryBlocks.forEach(b => {
@@ -1048,9 +1208,36 @@ function update(dt) {
     }
   });
 
-  // Enemies update + Ranged projectiles + Mario Head-Stomp
+  // Enemies update + Death animation + Ranged projectiles + Mario Head-Stomp
   for (let i = currentRoom.enemies.length - 1; i >= 0; i--) {
     const e = currentRoom.enemies[i];
+    if (e.dying) {
+      e.deathTimer = (e.deathTimer || 0) + dt;
+      if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+      const damp = Math.exp(-3.5 * dt);
+      e.deathVx = (e.deathVx || 0) * damp;
+      e.deathVy = (e.deathVy || 0) * damp;
+      const nx = e.x + e.deathVx * dt;
+      const ny = e.y + e.deathVy * dt;
+      if (canStandAt(nx, e.y, e.z, ENEMY_RADIUS, false)) e.x = nx;
+      if (canStandAt(e.x, ny, e.z, ENEMY_RADIUS, false)) e.y = ny;
+
+      e.vz -= 900 * dt;
+      e.z += e.vz * dt;
+      const efz = getSupportFloorZ(e.x, e.y, ENEMY_SUPPORT_RADIUS);
+      if (e.z < efz) { e.z = efz; e.vz = 0; }
+
+      if (e.deathTimer >= (e.deathDuration || 0.52)) {
+        spawnParticles(e.x, e.y, e.z + 20, '#fde047', 14);
+        spawnParticles(e.x, e.y, e.z + 18, e.color, 10);
+        spawnFloatingText(e.x, e.y, e.z + 62, `+${e.pendingCoins || 0} 🪙`, '#fde047');
+        spawnLoot(e.x, e.y, e.z, e.isElite);
+        grantCombatXP(e.pendingXp !== undefined ? e.pendingXp : e.xp, true);
+        currentRoom.enemies.splice(i, 1);
+      }
+      continue;
+    }
+
     if (e.hp <= 0) {
       currentRoom.enemies.splice(i, 1);
       continue;
@@ -1062,8 +1249,9 @@ function update(dt) {
 
     e.vz -= 900 * dt;
     e.z += e.vz * dt;
-    const efz = getFloorZ(e.x, e.y);
+    const efz = getSupportFloorZ(e.x, e.y, ENEMY_SUPPORT_RADIUS);
     if (e.z < efz) { e.z = efz; e.vz = 0; }
+    depenetrateFromSolids(e, ENEMY_RADIUS);
 
     const dx = player.x - e.x;
     const dy = player.y - e.y;
@@ -1078,8 +1266,8 @@ function update(dt) {
       const vy = (dy / dist) * e.speed * moveFactor;
       const nx = e.x + vx * dt;
       const ny = e.y + vy * dt;
-      if (getTile(nx, e.y) !== 4 && getTile(nx, e.y) !== 2) e.x = nx;
-      if (getTile(e.x, ny) !== 4 && getTile(e.x, ny) !== 2) e.y = ny;
+      if (canStandAt(nx, e.y, e.z, ENEMY_RADIUS, true)) e.x = nx;
+      if (canStandAt(e.x, ny, e.z, ENEMY_RADIUS, true)) e.y = ny;
 
       const svx = (vx - vy) * (TILE_W / 2);
       const svy = (vx + vy) * (TILE_H / 2);
@@ -1117,13 +1305,76 @@ function update(dt) {
     }
   }
 
-  // Boss update
+  // Boss update + Death animation
   const boss = currentRoom.boss;
-  if (boss && boss.hp > 0) {
+  if (boss && boss.dying) {
+    boss.deathTimer = (boss.deathTimer || 0) + dt;
+    if (boss.hitFlash > 0) boss.hitFlash = Math.max(0, boss.hitFlash - dt);
+    boss.vz = (boss.vz || 0) - 900 * dt;
+    boss.z += boss.vz * dt;
+    const bfz = getSupportFloorZ(boss.x, boss.y, BOSS_SUPPORT_RADIUS);
+    if (boss.z < bfz) { boss.z = bfz; boss.vz = 0; }
+
+    boss.deathBurstTimer = (boss.deathBurstTimer || 0) - dt;
+    if (boss.deathBurstTimer <= 0) {
+      boss.deathBurstTimer = 0.16;
+      screenShake = Math.max(screenShake, 0.18);
+      spawnParticles(
+        boss.x + (Math.random() - 0.5) * 0.9,
+        boss.y + (Math.random() - 0.5) * 0.9,
+        boss.z + 32,
+        Math.random() < 0.5 ? '#fde047' : '#ef4444',
+        12
+      );
+    }
+
+    if (boss.deathTimer >= (boss.deathDuration || 1.15) && !boss.deathHandled) {
+      boss.deathHandled = true;
+      boss.dying = false;
+      screenShake = 0.45;
+      spawnParticles(boss.x, boss.y, boss.z + 30, '#fde047', 40);
+      spawnLoot(boss.x, boss.y, boss.z, true);
+
+      const coins = Math.round(boss.coins * (h.coinMult || 1));
+      CommandHandler.dispatch('DefeatLevelBoss', {
+        runId: ReadModels.SessionView.runId,
+        levelNum: currentLevelIdx + 1,
+        bossName: boss.name,
+        xpAwarded: boss.xp,
+        coinsDropped: coins
+      });
+      spawnFloatingText(boss.x, boss.y, boss.z + 72, `+${coins} 🪙`, '#fde047');
+      grantCombatXP(boss.xp, true);
+
+      if (currentLevelIdx + 1 < LEVELS.length) {
+        const nextLvl = currentLevelIdx + 2;
+        CommandHandler.dispatch('UnlockLevelCheckpoint', {
+          levelNum: currentLevelIdx + 1,
+          unlockedLevel: nextLvl
+        });
+        showToast(`🏆 ${boss.name} Defeated! Level ${nextLvl} Unlocked!`, 'rarity-legendary');
+        setTimeout(() => {
+          if (ReadModels.SessionView.status === 'PLAYING') {
+            h.hp = h.maxHp;
+            h.mp = h.maxMp;
+            loadDungeon(currentLevelIdx + 1, 0, false);
+          }
+        }, 1700);
+      } else {
+        finishRun('VICTORY', true);
+      }
+    }
+  } else if (boss && boss.hp > 0) {
     const bDist = Math.hypot(player.x - boss.x, player.y - boss.y);
     if (bDist < 14) boss.active = true;
     if (boss.hitFlash > 0) boss.hitFlash = Math.max(0, boss.hitFlash - dt);
     if (boss.attackAnimTimer > 0) boss.attackAnimTimer = Math.max(0, boss.attackAnimTimer - dt);
+
+    boss.vz = (boss.vz || 0) - 900 * dt;
+    boss.z += boss.vz * dt;
+    const bfz = getSupportFloorZ(boss.x, boss.y, BOSS_SUPPORT_RADIUS);
+    if (boss.z < bfz) { boss.z = bfz; boss.vz = 0; }
+    depenetrateFromSolids(boss, BOSS_RADIUS);
 
     if (boss.active) {
       const dx = player.x - boss.x;
@@ -1134,8 +1385,10 @@ function update(dt) {
       if (bDist > 1.45) {
         const vx = (dx / bDist) * boss.speed;
         const vy = (dy / bDist) * boss.speed;
-        boss.x += vx * dt;
-        boss.y += vy * dt;
+        const nx = boss.x + vx * dt;
+        const ny = boss.y + vy * dt;
+        if (canStandAt(nx, boss.y, boss.z, BOSS_RADIUS, true)) boss.x = nx;
+        if (canStandAt(boss.x, ny, boss.z, BOSS_RADIUS, true)) boss.y = ny;
         boss.facingRow = getCharacterRowFromScreenVec((vx - vy) * (TILE_W / 2), (vx + vy) * (TILE_H / 2), bRows);
         boss.animTimer += dt * (bCols >= 8 ? 9 : 6.5);
       }
@@ -1164,21 +1417,21 @@ function update(dt) {
       if (boss.slamCd <= 0) {
         boss.slamCd = Math.max(2.3, 3.6 - currentLevelIdx * 0.25);
         boss.attackAnimTimer = 0.45;
-        shockwaves.push({ x: boss.x, y: boss.y, z: 6, r: 0.4, maxR: 4.8, friendly: false, color: '#dc2626' });
+        shockwaves.push({ x: boss.x, y: boss.y, z: boss.z + 4, r: 0.4, maxR: 4.8, friendly: false, color: '#dc2626' });
         screenShake = 0.24;
-        spawnFloatingText(boss.x, boss.y, 75, boss.slamLabel, '#fca5a5');
-        if (bDist < 4.7 && player.z < 20) hurtPlayer(boss.dmg);
+        spawnFloatingText(boss.x, boss.y, boss.z + 75, boss.slamLabel, '#fca5a5');
+        if (bDist < 4.7 && player.z - boss.z < 20) hurtPlayer(boss.dmg);
       }
 
       if (bDist < 1.35) {
-        if (player.vz < -20 && player.z > 20) {
+        if (player.vz < -20 && player.z > boss.z + 20) {
           player.vz = 420;
           player.jumpsLeft = 2;
           sfx.stomp();
           GamepadController.rumble(65, 0.4, 0.2);
           h.combo += 1;
           damageBoss(Math.round(h.atk * 1.5 * (h.stompMult || 1)));
-        } else if (player.z < 26 && boss.atkCd <= 0) {
+        } else if (Math.abs(player.z - boss.z) < 26 && boss.atkCd <= 0) {
           boss.atkCd = 1.1;
           hurtPlayer(boss.dmg);
         }
@@ -1188,7 +1441,7 @@ function update(dt) {
   }
 
   // Room clear detection & doorway / exit portal transition
-  const roomDefeated = currentRoom.enemies.length === 0 && (!boss || boss.hp <= 0);
+  const roomDefeated = currentRoom.enemies.length === 0 && (!boss || (boss.hp <= 0 && !boss.dying));
   if (roomDefeated && !currentRoom.cleared) {
     currentRoom.cleared = true;
     sfx.doorUnlock();
@@ -1244,15 +1497,37 @@ function update(dt) {
     }
   }
 
-  // Loot drops physics & pickup
+  // Loot drops physics, bounce & delayed pickup
   for (let i = currentRoom.lootDrops.length - 1; i >= 0; i--) {
     const l = currentRoom.lootDrops[i];
-    l.bob += dt * 4;
-    l.vz -= 780 * dt;
+    l.age = (l.age || 0) + dt;
+    l.bob += dt * 4.5;
+    if (l.vx || l.vy) {
+      const damp = Math.exp(-4.2 * dt);
+      l.vx *= damp;
+      l.vy *= damp;
+      const nx = l.x + l.vx * dt;
+      const ny = l.y + l.vy * dt;
+      if (canStandAt(nx, l.y, l.z, 0.18, false)) l.x = nx;
+      else l.vx = 0;
+      if (canStandAt(l.x, ny, l.z, 0.18, false)) l.y = ny;
+      else l.vy = 0;
+      if (Math.hypot(l.vx, l.vy) < 0.05) { l.vx = 0; l.vy = 0; }
+    }
+    l.vz -= 920 * dt;
     l.z += l.vz * dt;
-    const lfz = getFloorZ(l.x, l.y);
-    if (l.z < lfz) { l.z = lfz; l.vz = 0; }
-    if (Math.hypot(player.x - l.x, player.y - l.y) < 1.15 && Math.abs(player.z - l.z) < 35) {
+    const lfz = getSupportFloorZ(l.x, l.y, 0.15);
+    if (l.z <= lfz) {
+      l.z = lfz;
+      if (!l.bounced && l.vz < -70) {
+        l.vz = -l.vz * 0.42;
+        l.bounced = true;
+      } else {
+        l.vz = 0;
+      }
+    }
+    const canCollect = l.age >= (l.pickupDelay !== undefined ? l.pickupDelay : 0);
+    if (canCollect && Math.hypot(player.x - l.x, player.y - l.y) < 1.15 && Math.abs(player.z - l.z) < 38) {
       const inv = ReadModels.InventoryView;
       if (l.kind === 'lasagna') {
         inv.lasagna += (l.amount || 1);
@@ -1365,39 +1640,52 @@ function drawTile(tx, ty, type, nowSec, pal) {
   }
 }
 
-function drawDoorMarker(dir, unlocked, nowSec) {
-  let wx = 9.0, wy = 0.7;
-  if (dir === 'S') { wx = 9.0; wy = ROOM_SIZE - 0.7; }
-  else if (dir === 'W') { wx = 0.7; wy = 9.0; }
-  else if (dir === 'E') { wx = ROOM_SIZE - 0.7; wy = 9.0; }
+function getDoorMarkerPos(dir) {
+  if (dir === 'S') return { wx: 9.0, wy: ROOM_SIZE - 1.35 };
+  if (dir === 'W') return { wx: 1.35, wy: 9.0 };
+  if (dir === 'E') return { wx: ROOM_SIZE - 1.35, wy: 9.0 };
+  return { wx: 9.0, wy: 1.35 };
+}
 
-  const p = isoToScreen(wx, wy, 4);
+function drawDoorMarker(dir, unlocked, nowSec) {
+  const { wx, wy } = getDoorMarkerPos(dir);
+  const p = isoToScreen(wx, wy, 2);
   const pulse = 0.65 + 0.35 * Math.sin(nowSec * 5);
   ctx.save();
   ctx.fillStyle = unlocked ? `rgba(74, 222, 128, ${0.45 * pulse})` : 'rgba(239, 68, 68, 0.35)';
   ctx.strokeStyle = unlocked ? '#4ade80' : '#ef4444';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.ellipse(p.x, p.y + TILE_H * 0.5, 28, 14, 0, 0, Math.PI * 2);
+  ctx.ellipse(p.x, p.y, 26, 13, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  ctx.restore();
+}
 
+function drawDoorLabel(dir, unlocked) {
+  const { wx, wy } = getDoorMarkerPos(dir);
+  const p = isoToScreen(wx, wy, 2);
+  const label = unlocked ? `DOOR ${dir}` : 'LOCKED';
+  ctx.save();
   ctx.font = '800 11px Inter';
   ctx.textAlign = 'center';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(10, 5, 8, 0.92)';
+  ctx.strokeText(label, p.x, p.y - 16);
   ctx.fillStyle = unlocked ? '#dcfce7' : '#fecaca';
-  ctx.fillText(unlocked ? `DOOR ${dir}` : 'LOCKED', p.x, p.y + 2);
+  ctx.fillText(label, p.x, p.y - 16);
   ctx.restore();
 }
 
 function drawShadow(wx, wy, wz, radius) {
-  const fz = getFloorZ(wx, wy);
+  const fz = Math.min(wz, getSupportFloorZ(wx, wy, 0.16));
   const heightAbove = Math.max(0, wz - fz);
   const scale = Math.max(0.4, 1 - heightAbove / 220);
   const p = isoToScreen(wx, wy, fz);
   ctx.save();
   ctx.fillStyle = `rgba(0, 0, 0, ${0.46 * scale})`;
   ctx.beginPath();
-  ctx.ellipse(p.x, p.y + TILE_H * 0.5, radius * scale, radius * 0.5 * scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(p.x, p.y, radius * scale, radius * 0.5 * scale, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -1405,7 +1693,7 @@ function drawShadow(wx, wy, wz, radius) {
 function drawGarfieldSprite(wx, wy, wz, dirRow, frame, alpha = 1, sx = 1, sy = 1, sheet = walkSprite) {
   const p = isoToScreen(wx, wy, wz);
   const footX = p.x;
-  const footY = p.y + TILE_H * 0.55;
+  const footY = p.y;
 
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -1503,7 +1791,7 @@ function drawComicLasagnaFallback(ctx, cx, cy, rx, ry, seed = 0) {
 }
 
 function drawSplatShockwave(ctx, p, sw) {
-  const cy = p.y + TILE_H * 0.5;
+  const cy = p.y;
   const rx = sw.r * 34;
   const ry = sw.r * 17;
   const alpha = Math.max(0, 1 - sw.r / sw.maxR);
@@ -1552,123 +1840,319 @@ function drawSplatShockwave(ctx, p, sw) {
   ctx.restore();
 }
 
+function drawExitPortal(ep, epZ, nowSec) {
+  const p = isoToScreen(ep.x, ep.y, epZ);
+  const pulse = 0.75 + 0.25 * Math.sin(nowSec * 6);
+  ctx.save();
+  ctx.fillStyle = `rgba(250, 204, 21, ${0.35 * pulse})`;
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y, 34 * pulse, 17 * pulse, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.font = '800 12px Cinzel';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fef08a';
+  ctx.fillText('NEXT DUNGEON →', p.x, p.y - 26);
+  ctx.restore();
+}
+
+function drawSplatDecal(d) {
+  const p = isoToScreen(d.x, d.y, d.z);
+  const cy = p.y;
+  const age = d.maxLife - d.life;
+  const pop = age < 0.08
+    ? (0.45 + (age / 0.08) * 0.65)
+    : (age < 0.16 ? (1.10 - ((age - 0.08) / 0.08) * 0.10) : 1.0);
+  const fade = Math.min(0.96, d.life / 1.2);
+  const drawW = d.r * 78 * pop;
+  const drawH = d.r * 58 * pop;
+
+  ctx.save();
+  ctx.globalAlpha = fade;
+  const drawn = typeof drawLasagnaSplatSprite === 'function'
+    && drawLasagnaSplatSprite(ctx, d.variant || 0, p.x, cy, drawW, drawH, Boolean(d.flipX));
+  if (!drawn) {
+    drawComicLasagnaFallback(ctx, p.x, cy, d.r * 34 * pop, d.r * 18 * pop, d.seed || 0);
+  }
+
+  // Comic-strip radial impact ink burst lines + "SPLUT!" pop during first 0.45s
+  if (age < 0.45) {
+    const burstAlpha = (1 - age / 0.45) * fade;
+    ctx.globalAlpha = burstAlpha;
+    const spread = 1 + age * 1.4;
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + (d.seed || 0) * 0.1;
+      const r0 = d.r * 26 * spread;
+      const r1 = r0 + 18;
+      ctx.strokeStyle = '#111827';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(p.x + Math.cos(a) * r0, cy + Math.sin(a) * r0 * 0.55);
+      ctx.lineTo(p.x + Math.cos(a) * r1, cy + Math.sin(a) * r1 * 0.55);
+      ctx.stroke();
+      ctx.strokeStyle = i % 2 === 0 ? '#dc2626' : '#fde047';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.save();
+    ctx.translate(p.x, cy - 26 - age * 46);
+    ctx.rotate(-0.12);
+    ctx.font = '900 18px Cinzel, Impact, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#111827';
+    ctx.strokeText(d.sfxWord || 'SPLUT!', 0, 0);
+    ctx.fillStyle = '#fde047';
+    ctx.fillText(d.sfxWord || 'SPLUT!', 0, 0);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawShockwaveItem(sw) {
+  const p = isoToScreen(sw.x, sw.y, sw.z);
+  if (sw.style === 'splat') {
+    drawSplatShockwave(ctx, p, sw);
+    return;
+  }
+  ctx.save();
+  ctx.strokeStyle = sw.color;
+  ctx.globalAlpha = Math.max(0, 1 - sw.r / sw.maxR);
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y, sw.r * 34, sw.r * 17, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function compareTileAndEntity(T, E) {
+  if (E.minZ >= T.maxZ - 2) return -1;
+  if (E.maxZ <= T.minZ + 2) return 1;
+  const eps = 0.03;
+  const behindW = E.maxX <= T.minX + eps;
+  const behindN = E.maxY <= T.minY + eps;
+  const frontE = T.maxX <= E.minX + eps;
+  const frontS = T.maxY <= E.minY + eps;
+  if ((behindW || behindN) && !(frontE || frontS)) return 1;
+  if ((frontE || frontS) && !(behindW || behindN)) return -1;
+  return T.key - E.key;
+}
+
+function compareIsoItems(A, B) {
+  if (A.isTile && B.isTile) {
+    if (A.tx <= B.tx && A.ty <= B.ty && (A.tx < B.tx || A.ty < B.ty)) return -1;
+    if (B.tx <= A.tx && B.ty <= A.ty && (B.tx < A.tx || B.ty < A.ty)) return 1;
+    return 0;
+  }
+  if (A.isTile !== B.isTile) {
+    return A.isTile ? compareTileAndEntity(A, B) : -compareTileAndEntity(B, A);
+  }
+  if (A.isDecal !== B.isDecal && Math.abs(A.minZ - B.minZ) < 12) {
+    return A.isDecal ? -1 : 1;
+  }
+  if (A.minZ >= B.maxZ - 2) return 1;
+  if (B.minZ >= A.maxZ - 2) return -1;
+  return A.key - B.key;
+}
+
+function sortIsoScene(items) {
+  const n = items.length;
+  if (n <= 1) return items;
+
+  items.sort((a, b) => (a.key - b.key) || (a.minZ - b.minZ));
+
+  const adj = Array.from({ length: n }, () => []);
+  const inDeg = new Int32Array(n);
+
+  for (let i = 0; i < n; i++) {
+    const A = items[i];
+    for (let j = i + 1; j < n; j++) {
+      const B = items[j];
+      if (A.sMaxX <= B.sMinX || B.sMaxX <= A.sMinX || A.sMaxY <= B.sMinY || B.sMaxY <= A.sMinY) {
+        continue;
+      }
+      const cmp = compareIsoItems(A, B);
+      if (cmp < 0) {
+        adj[i].push(j);
+        inDeg[j]++;
+      } else if (cmp > 0) {
+        adj[j].push(i);
+        inDeg[i]++;
+      }
+    }
+  }
+
+  const emitted = new Uint8Array(n);
+  const ready = [];
+  for (let i = 0; i < n; i++) {
+    if (inDeg[i] === 0) ready.push(i);
+  }
+
+  const ordered = [];
+  while (ordered.length < n) {
+    let bestIdx = -1;
+    if (ready.length > 0) {
+      let bestPos = 0;
+      for (let k = 1; k < ready.length; k++) {
+        const a = items[ready[k]];
+        const b = items[ready[bestPos]];
+        if (a.key < b.key || (a.key === b.key && a.minZ < b.minZ)) {
+          bestPos = k;
+        }
+      }
+      bestIdx = ready[bestPos];
+      ready[bestPos] = ready[ready.length - 1];
+      ready.pop();
+    } else {
+      // Break any rare corner cycle deterministically by smallest (inDeg, key)
+      for (let i = 0; i < n; i++) {
+        if (emitted[i]) continue;
+        if (
+          bestIdx === -1 ||
+          inDeg[i] < inDeg[bestIdx] ||
+          (inDeg[i] === inDeg[bestIdx] && items[i].key < items[bestIdx].key)
+        ) {
+          bestIdx = i;
+        }
+      }
+    }
+
+    if (bestIdx === -1) break;
+    emitted[bestIdx] = 1;
+    ordered.push(items[bestIdx]);
+
+    const edges = adj[bestIdx];
+    for (let k = 0; k < edges.length; k++) {
+      const nxt = edges[k];
+      if (emitted[nxt]) continue;
+      inDeg[nxt]--;
+      if (inDeg[nxt] === 0) ready.push(nxt);
+    }
+  }
+
+  return ordered;
+}
+
 function render(nowSec) {
+  ctx.setTransform(viewDpr, 0, 0, viewDpr, 0, 0);
   ctx.fillStyle = '#0a0508';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillRect(0, 0, viewW, viewH);
   if (!currentRoom || !currentDungeon) return;
 
   const pal = currentDungeon.level.palette;
   ctx.save();
   const shakeX = screenShake > 0 ? (Math.random() - 0.5) * 14 : 0;
   const shakeY = screenShake > 0 ? (Math.random() - 0.5) * 14 : 0;
-  ctx.translate(canvas.width / 2 - camX + shakeX, canvas.height / 2 - camY + shakeY);
+  ctx.translate(viewportCenterX + shakeX, viewportCenterY + shakeY);
+  ctx.scale(viewScale, viewScale);
+  ctx.translate(-camX, -camY);
 
-  // 1. Isometric Dungeon Tiles
+  // PASS 1: Flat Ground Tiles (type 0, 2, 3), Door Markers & Ground-Level Effects
   for (let ty = 0; ty < ROOM_SIZE; ty++) {
     for (let tx = 0; tx < ROOM_SIZE; tx++) {
-      drawTile(tx, ty, currentRoom.map[ty][tx], nowSec, pal);
+      const t = currentRoom.map[ty][tx];
+      if (t !== 1 && t !== 4) {
+        drawTile(tx, ty, t, nowSec, pal);
+      }
     }
   }
 
-  // 2. Doorway Portals + Dungeon Exit Portal
   Object.keys(currentRoom.doors).forEach(dir => drawDoorMarker(dir, currentRoom.cleared, nowSec));
 
+  let elevatedPortal = null;
   if (currentRoom.exitPortal && currentRoom.cleared) {
-    const p = isoToScreen(currentRoom.exitPortal.x, currentRoom.exitPortal.y, 4);
-    const pulse = 0.75 + 0.25 * Math.sin(nowSec * 6);
-    ctx.save();
-    ctx.fillStyle = `rgba(250, 204, 21, ${0.35 * pulse})`;
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y + TILE_H * 0.5, 34 * pulse, 17 * pulse, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.font = '800 12px Cinzel';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#fef08a';
-    ctx.fillText('NEXT DUNGEON →', p.x, p.y - 12);
-    ctx.restore();
+    const ep = currentRoom.exitPortal;
+    const epZ = getFloorZ(ep.x, ep.y) + 2;
+    if (epZ < 10) {
+      drawExitPortal(ep, epZ, nowSec);
+    } else {
+      elevatedPortal = { ep, epZ };
+    }
   }
 
-  // 3. Lasagna Splats & Shockwaves
+  const sceneItems = [];
+
   currentRoom.splatDecals.forEach(d => {
-    const p = isoToScreen(d.x, d.y, d.z);
-    const cy = p.y + TILE_H * 0.5;
-    const age = d.maxLife - d.life;
-    const pop = age < 0.08
-      ? (0.45 + (age / 0.08) * 0.65)
-      : (age < 0.16 ? (1.10 - ((age - 0.08) / 0.08) * 0.10) : 1.0);
-    const fade = Math.min(0.96, d.life / 1.2);
-    const drawW = d.r * 78 * pop;
-    const drawH = d.r * 58 * pop;
-
-    ctx.save();
-    ctx.globalAlpha = fade;
-    const drawn = typeof drawLasagnaSplatSprite === 'function'
-      && drawLasagnaSplatSprite(ctx, d.variant || 0, p.x, cy, drawW, drawH, Boolean(d.flipX));
-    if (!drawn) {
-      drawComicLasagnaFallback(ctx, p.x, cy, d.r * 34 * pop, d.r * 18 * pop, d.seed || 0);
+    if (d.z < 10) {
+      drawSplatDecal(d);
+    } else {
+      const p = isoToScreen(d.x, d.y, d.z);
+      sceneItems.push({
+        key: d.x + d.y,
+        minX: d.x - 0.1, maxX: d.x + 0.1,
+        minY: d.y - 0.1, maxY: d.y + 0.1,
+        minZ: d.z, maxZ: d.z + 2,
+        isTile: false, isDecal: true,
+        sMinX: p.x - 95, sMaxX: p.x + 95, sMinY: p.y - 50, sMaxY: p.y + 50,
+        draw: () => drawSplatDecal(d)
+      });
     }
-
-    // Comic-strip radial impact ink burst lines + "SPLUT!" pop during first 0.45s
-    if (age < 0.45) {
-      const burstAlpha = (1 - age / 0.45) * fade;
-      ctx.globalAlpha = burstAlpha;
-      const spread = 1 + age * 1.4;
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2 + (d.seed || 0) * 0.1;
-        const r0 = d.r * 26 * spread;
-        const r1 = r0 + 18;
-        ctx.strokeStyle = '#111827';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(p.x + Math.cos(a) * r0, cy + Math.sin(a) * r0 * 0.55);
-        ctx.lineTo(p.x + Math.cos(a) * r1, cy + Math.sin(a) * r1 * 0.55);
-        ctx.stroke();
-        ctx.strokeStyle = i % 2 === 0 ? '#dc2626' : '#fde047';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-      ctx.save();
-      ctx.translate(p.x, cy - 26 - age * 46);
-      ctx.rotate(-0.12);
-      ctx.font = '900 18px Cinzel, Impact, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = '#111827';
-      ctx.strokeText(d.sfxWord || 'SPLUT!', 0, 0);
-      ctx.fillStyle = '#fde047';
-      ctx.fillText(d.sfxWord || 'SPLUT!', 0, 0);
-      ctx.restore();
-    }
-    ctx.restore();
   });
 
   shockwaves.forEach(sw => {
-    const p = isoToScreen(sw.x, sw.y, sw.z);
-    if (sw.style === 'splat') {
-      drawSplatShockwave(ctx, p, sw);
-      return;
+    if (sw.z < 14) {
+      drawShockwaveItem(sw);
+    } else {
+      const p = isoToScreen(sw.x, sw.y, sw.z);
+      sceneItems.push({
+        key: sw.x + sw.y,
+        minX: sw.x - 0.1, maxX: sw.x + 0.1,
+        minY: sw.y - 0.1, maxY: sw.y + 0.1,
+        minZ: sw.z, maxZ: sw.z + 2,
+        isTile: false, isDecal: true,
+        sMinX: p.x - sw.maxR * 36, sMaxX: p.x + sw.maxR * 36, sMinY: p.y - sw.maxR * 20, sMaxY: p.y + sw.maxR * 20,
+        draw: () => drawShockwaveItem(sw)
+      });
     }
-    ctx.save();
-    ctx.strokeStyle = sw.color;
-    ctx.globalAlpha = Math.max(0, 1 - sw.r / sw.maxR);
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y + TILE_H * 0.5, sw.r * 34, sw.r * 17, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
   });
 
-  // 4. Depth-Sorted Entities
-  const drawList = [];
+  if (elevatedPortal) {
+    const { ep, epZ } = elevatedPortal;
+    const p = isoToScreen(ep.x, ep.y, epZ);
+    sceneItems.push({
+      key: ep.x + ep.y,
+      minX: ep.x - 0.25, maxX: ep.x + 0.25,
+      minY: ep.y - 0.25, maxY: ep.y + 0.25,
+      minZ: epZ, maxZ: epZ + 2,
+      isTile: false, isDecal: true,
+      sMinX: p.x - 45, sMaxX: p.x + 45, sMinY: p.y - 40, sMaxY: p.y + 24,
+      draw: () => drawExitPortal(ep, epZ, nowSec)
+    });
+  }
+
+  // PASS 2: Topologically Depth-Sorted 3D Scene (Raised Platforms, Walls & Dynamic Entities)
+  for (let ty = 0; ty < ROOM_SIZE; ty++) {
+    for (let tx = 0; tx < ROOM_SIZE; tx++) {
+      const t = currentRoom.map[ty][tx];
+      if (t !== 1 && t !== 4) continue;
+      const topZ = t === 1 ? 26 : 46;
+      const p = isoToScreen(tx, ty, topZ);
+      sceneItems.push({
+        key: tx + 0.5 + ty + 0.5,
+        tx, ty,
+        minX: tx, maxX: tx + 1,
+        minY: ty, maxY: ty + 1,
+        minZ: 0, maxZ: topZ,
+        isTile: true, isDecal: false,
+        sMinX: p.x - TILE_W / 2 - 2, sMaxX: p.x + TILE_W / 2 + 2,
+        sMinY: p.y - 2, sMaxY: p.y + TILE_H + topZ + 2,
+        draw: () => drawTile(tx, ty, t, nowSec, pal)
+      });
+    }
+  }
 
   currentRoom.torches.forEach(t => {
-    drawList.push({
-      depth: t.x + t.y,
+    const p = isoToScreen(t.x, t.y, 0);
+    sceneItems.push({
+      key: t.x + t.y,
+      minX: t.x - 0.2, maxX: t.x + 0.2,
+      minY: t.y - 0.2, maxY: t.y + 0.2,
+      minZ: 0, maxZ: 32,
+      isTile: false, isDecal: false,
+      sMinX: p.x - 45, sMaxX: p.x + 45, sMinY: p.y - 55, sMaxY: p.y + 20,
       draw: () => {
-        const p = isoToScreen(t.x, t.y, 0);
         const flick = 0.85 + 0.25 * Math.sin(nowSec * 14 + t.x);
         const grad = ctx.createRadialGradient(p.x, p.y - 12, 4, p.x, p.y - 12, 85 * flick);
         grad.addColorStop(0, 'rgba(251, 146, 60, 0.34)');
@@ -1679,36 +2163,48 @@ function render(nowSec) {
         ctx.fill();
         ctx.font = '20px Inter';
         ctx.textAlign = 'center';
-        ctx.fillText('🔥', p.x, p.y - 6);
+        ctx.fillText('🔥', p.x, p.y + 4);
       }
     });
   });
 
   if (currentRoom.cameo) {
     const cm = currentRoom.cameo;
-    drawList.push({
-      depth: cm.x + cm.y,
+    const cz = getSupportFloorZ(cm.x, cm.y, 0.18);
+    const p = isoToScreen(cm.x, cm.y, cz);
+    sceneItems.push({
+      key: cm.x + cm.y,
+      minX: cm.x - 0.24, maxX: cm.x + 0.24,
+      minY: cm.y - 0.24, maxY: cm.y + 0.24,
+      minZ: cz, maxZ: cz + 44,
+      isTile: false, isDecal: false,
+      sMinX: p.x - 36, sMaxX: p.x + 36, sMinY: p.y - 72, sMaxY: p.y + 16,
       draw: () => {
-        drawShadow(cm.x, cm.y, 0, 18);
-        const p = isoToScreen(cm.x, cm.y, 0);
+        drawShadow(cm.x, cm.y, cz, 18);
         const bobCol = Math.floor(nowSec * 3) % 2;
-        drawCharacterSprite(ctx, cm.charKey, p.x, p.y + TILE_H * 0.55, 0, bobCol, 64, 1, false);
+        drawCharacterSprite(ctx, cm.charKey, p.x, p.y, 0, bobCol, 64, 1, false);
         ctx.save();
         ctx.font = '700 10px Inter';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#fde68a';
-        ctx.fillText(cm.name, p.x, p.y - 44);
+        ctx.fillText(cm.name, p.x, p.y - 62);
         ctx.restore();
       }
     });
   }
 
   currentRoom.mysteryBlocks.forEach(b => {
-    drawList.push({
-      depth: b.x + b.y,
+    const p = isoToScreen(b.x, b.y, b.z + b.bump);
+    const gp = isoToScreen(b.x, b.y, getSupportFloorZ(b.x, b.y, 0.16));
+    sceneItems.push({
+      key: b.x + b.y,
+      minX: b.x - 0.3, maxX: b.x + 0.3,
+      minY: b.y - 0.3, maxY: b.y + 0.3,
+      minZ: b.z - 16, maxZ: b.z + 16,
+      isTile: false, isDecal: false,
+      sMinX: p.x - 22, sMaxX: p.x + 22, sMinY: p.y - 22, sMaxY: Math.max(p.y + 20, gp.y + 14),
       draw: () => {
         drawShadow(b.x, b.y, b.z, 16);
-        const p = isoToScreen(b.x, b.y, b.z + b.bump);
         ctx.save();
         ctx.fillStyle = b.used ? '#4b5563' : '#f59e0b';
         ctx.strokeStyle = '#000';
@@ -1725,41 +2221,170 @@ function render(nowSec) {
   });
 
   currentRoom.lootDrops.forEach(l => {
-    drawList.push({
-      depth: l.x + l.y,
+    const age = l.age || 0;
+    const settled = age >= (l.pickupDelay || 0.58) && Math.abs(l.vz || 0) < 5;
+    const hoverZ = settled ? Math.sin(l.bob) * 5 : 0;
+    const p = isoToScreen(l.x, l.y, l.z + hoverZ);
+    const lfz = getSupportFloorZ(l.x, l.y, 0.15);
+    const gp = isoToScreen(l.x, l.y, lfz);
+    sceneItems.push({
+      key: l.x + l.y,
+      minX: l.x - 0.18, maxX: l.x + 0.18,
+      minY: l.y - 0.18, maxY: l.y + 0.18,
+      minZ: l.z, maxZ: l.z + 30,
+      isTile: false, isDecal: false,
+      sMinX: p.x - 32, sMaxX: p.x + 32, sMinY: p.y - 98, sMaxY: Math.max(p.y + 18, gp.y + 18),
       draw: () => {
-        const p = isoToScreen(l.x, l.y, l.z + Math.sin(l.bob) * 5);
+        drawShadow(l.x, l.y, l.z, 13);
+
+        // Expanding pop-up shock ring on spawn
+        if (age < 0.5) {
+          const ringProg = age / 0.5;
+          ctx.save();
+          ctx.strokeStyle = l.color;
+          ctx.globalAlpha = Math.max(0, 1 - ringProg) * 0.85;
+          ctx.lineWidth = 2.6;
+          const rx = 10 + ringProg * 28;
+          ctx.beginPath();
+          ctx.ellipse(gp.x, gp.y, rx, rx * 0.5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Elastic overshoot pop-up scale-in
+        const rawT = Math.min(1, age / (l.spawnDuration || 0.45));
+        let popScale = 1;
+        if (rawT < 1) {
+          const c1 = 1.70158;
+          const c3 = c1 + 1;
+          const u = rawT - 1;
+          popScale = Math.max(0.15, 1 + c3 * u * u * u + c1 * u * u);
+        } else if (settled) {
+          popScale = 1 + Math.sin(l.bob) * 0.06;
+        }
+
+        const beamGrow = Math.min(1, age / 0.38);
+        const beamH = 95 * beamGrow;
         ctx.save();
-        const grad = ctx.createLinearGradient(p.x, p.y + 12, p.x, p.y - 95);
+        const grad = ctx.createLinearGradient(p.x, p.y + 2, p.x, p.y - beamH);
         grad.addColorStop(0, l.color);
         grad.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = grad;
-        ctx.globalAlpha = 0.45;
-        ctx.fillRect(p.x - 7, p.y - 95, 14, 107);
+        ctx.globalAlpha = 0.48 * beamGrow;
+        ctx.fillRect(p.x - 7, p.y - beamH, 14, beamH + 4);
+
+        ctx.translate(p.x, p.y - 10);
+        ctx.scale(popScale, popScale);
+        ctx.globalAlpha = 0.92;
+        const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 18);
+        glow.addColorStop(0, l.color);
+        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(20, 10, 16, 0.85)';
+        ctx.strokeStyle = l.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
         ctx.globalAlpha = 1;
-        ctx.font = '22px Inter';
+        ctx.font = '19px Inter';
         ctx.textAlign = 'center';
-        ctx.fillText(l.icon, p.x, p.y + 10);
+        ctx.textBaseline = 'middle';
+        ctx.fillText(l.icon, 0, 1);
         ctx.restore();
       }
     });
   });
 
   afterimages.forEach(a => {
-    drawList.push({
-      depth: a.x + a.y - 0.05,
+    const p = isoToScreen(a.x, a.y, a.z);
+    sceneItems.push({
+      key: a.x + a.y - 0.05,
+      minX: a.x - 0.24, maxX: a.x + 0.24,
+      minY: a.y - 0.24, maxY: a.y + 0.24,
+      minZ: a.z, maxZ: a.z + 44,
+      isTile: false, isDecal: false,
+      sMinX: p.x - 42, sMaxX: p.x + 42, sMinY: p.y - 76, sMaxY: p.y + 14,
       draw: () => drawGarfieldSprite(a.x, a.y, a.z, a.dirRow, a.frame, a.life * 1.9, 1, 1, a.sheet)
     });
   });
 
   currentRoom.enemies.forEach(e => {
-    drawList.push({
-      depth: e.x + e.y,
+    const p = isoToScreen(e.x, e.y, e.z);
+    const gp = isoToScreen(e.x, e.y, Math.min(e.z, getSupportFloorZ(e.x, e.y, ENEMY_SUPPORT_RADIUS)));
+    const drawSz = e.drawSize || (e.isElite ? 76 : 64);
+    sceneItems.push({
+      key: e.x + e.y,
+      minX: e.x - ENEMY_RADIUS, maxX: e.x + ENEMY_RADIUS,
+      minY: e.y - ENEMY_RADIUS, maxY: e.y + ENEMY_RADIUS,
+      minZ: e.z, maxZ: e.z + 46,
+      isTile: false, isDecal: false,
+      sMinX: p.x - drawSz * 0.65 - 6, sMaxX: p.x + drawSz * 0.65 + 6,
+      sMinY: p.y - drawSz - 20, sMaxY: Math.max(p.y + 16, gp.y + 16),
       draw: () => {
-        drawShadow(e.x, e.y, e.z, e.isElite ? 23 : 18);
-        const p = isoToScreen(e.x, e.y, e.z);
         const sheet = e.charKey ? CHAR_SPRITES[e.charKey] : null;
-        const drawSz = e.drawSize || (e.isElite ? 76 : 64);
+        if (e.dying) {
+          const dtProg = Math.min(1, (e.deathTimer || 0) / (e.deathDuration || 0.52));
+          const alpha = dtProg < 0.65 ? 1 : Math.max(0, 1 - (dtProg - 0.65) / 0.35);
+          const flash = e.hitFlash > 0 || (Math.floor((e.deathTimer || 0) * 24) % 2 === 0 && dtProg < 0.45);
+          drawShadow(e.x, e.y, e.z, (e.isElite ? 23 : 18) * (1 - dtProg * 0.55));
+
+          let sx = 1;
+          let sy = 1;
+          let rot = 0;
+          if (e.deathStyle === 'pancake') {
+            sx = 1.48 * (1 - dtProg * 0.35);
+            sy = Math.max(0.16, 0.38 * (1 - dtProg * 0.45));
+            rot = Math.sin(dtProg * 28) * 0.12;
+          } else {
+            const stretch = 1 + 0.18 * Math.sin(dtProg * Math.PI);
+            const shrink = Math.max(0.1, 1 - dtProg * 0.72);
+            sx = stretch * shrink;
+            sy = stretch * shrink;
+            rot = dtProg * (e.deathSpin || 6);
+          }
+
+          ctx.save();
+          ctx.translate(p.x, p.y - drawSz * 0.4);
+          ctx.rotate(rot);
+          if (sheet && sheet.ready) {
+            const cols = sheet.cols || 4;
+            const col = cols >= 8 ? (Math.floor(e.animTimer) % cols) : 1;
+            drawCharacterSprite(ctx, e.charKey, 0, drawSz * 0.4, e.facingRow, col, drawSz, alpha, flash, sx, sy);
+          } else {
+            ctx.globalAlpha = alpha;
+            ctx.scale(sx, sy);
+            ctx.fillStyle = flash ? '#fff' : e.color;
+            ctx.beginPath();
+            ctx.arc(0, 0, 16, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = '24px Inter';
+            ctx.textAlign = 'center';
+            ctx.fillText(e.icon, 0, 8);
+          }
+          ctx.restore();
+
+          if (dtProg < 0.85) {
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.font = '12px Inter';
+            ctx.textAlign = 'center';
+            for (let s = 0; s < 3; s++) {
+              const a = dtProg * 12 + (s * Math.PI * 2) / 3;
+              ctx.fillText('⭐', p.x + Math.cos(a) * 18, p.y - drawSz * 0.75 + Math.sin(a) * 6);
+            }
+            ctx.restore();
+          }
+          return;
+        }
+
+        drawShadow(e.x, e.y, e.z, e.isElite ? 23 : 18);
         if (sheet && sheet.ready) {
           const cols = sheet.cols || 4;
           const col = cols >= 8
@@ -1767,19 +2392,19 @@ function render(nowSec) {
             : (e.attackAnimTimer > 0 ? 3 : (1 + (Math.floor(e.animTimer) % 2)));
           const sx = e.attackAnimTimer > 0 ? 1.16 : (e.hitFlash > 0 ? 1.12 : 1);
           const sy = e.attackAnimTimer > 0 ? 0.88 : (e.hitFlash > 0 ? 0.90 : 1);
-          drawCharacterSprite(ctx, e.charKey, p.x, p.y + TILE_H * 0.55, e.facingRow, col, drawSz, 1, e.hitFlash > 0, sx, sy);
+          drawCharacterSprite(ctx, e.charKey, p.x, p.y, e.facingRow, col, drawSz, 1, e.hitFlash > 0, sx, sy);
         } else {
           ctx.save();
           ctx.fillStyle = e.hitFlash > 0 ? '#fff' : e.color;
           ctx.beginPath();
-          ctx.arc(p.x, p.y - 4, 16, 0, Math.PI * 2);
+          ctx.arc(p.x, p.y - 20, 16, 0, Math.PI * 2);
           ctx.fill();
           ctx.font = '24px Inter';
           ctx.textAlign = 'center';
-          ctx.fillText(e.icon, p.x, p.y + 4);
+          ctx.fillText(e.icon, p.x, p.y - 12);
           ctx.restore();
         }
-        const barY = p.y - Math.round(drawSz * 0.78);
+        const barY = p.y - Math.round(drawSz * 0.92);
         ctx.save();
         ctx.fillStyle = '#000';
         ctx.fillRect(p.x - 20, barY, 40, 5);
@@ -1797,82 +2422,115 @@ function render(nowSec) {
   });
 
   const boss = currentRoom.boss;
-  if (boss && boss.hp > 0) {
-    drawList.push({
-      depth: boss.x + boss.y,
+  if (boss && (boss.hp > 0 || boss.dying)) {
+    const hoverZ = boss.dying ? boss.z : (boss.z + Math.sin(nowSec * 3) * 5);
+    const p = isoToScreen(boss.x, boss.y, hoverZ);
+    const gp = isoToScreen(boss.x, boss.y, Math.min(boss.z, getSupportFloorZ(boss.x, boss.y, BOSS_SUPPORT_RADIUS)));
+    sceneItems.push({
+      key: boss.x + boss.y,
+      minX: boss.x - BOSS_RADIUS, maxX: boss.x + BOSS_RADIUS,
+      minY: boss.y - BOSS_RADIUS, maxY: boss.y + BOSS_RADIUS,
+      minZ: boss.z, maxZ: boss.z + 70,
+      isTile: false, isDecal: false,
+      sMinX: p.x - 65, sMaxX: p.x + 65,
+      sMinY: p.y - 115, sMaxY: Math.max(p.y + 18, gp.y + 20),
       draw: () => {
-        drawShadow(boss.x, boss.y, boss.z, 34);
-        const p = isoToScreen(boss.x, boss.y, boss.z + Math.sin(nowSec * 3) * 5);
         const bSheet = CHAR_SPRITES[boss.charKey];
         const bCols = bSheet ? (bSheet.cols || 4) : 4;
+        if (boss.dying) {
+          const dtProg = Math.min(1, (boss.deathTimer || 0) / (boss.deathDuration || 1.15));
+          const alpha = dtProg < 0.7 ? 1 : Math.max(0, 1 - (dtProg - 0.7) / 0.3);
+          const flash = Math.floor((boss.deathTimer || 0) * 20) % 2 === 0;
+          const sc = (1 + 0.2 * Math.sin(dtProg * 18)) * Math.max(0.15, 1 - dtProg * 0.65);
+          const rot = Math.sin(dtProg * 14) * 0.25 + dtProg * 3.2;
+          drawShadow(boss.x, boss.y, boss.z, 34 * (1 - dtProg * 0.5));
+          ctx.save();
+          ctx.translate(p.x, p.y - 44);
+          ctx.rotate(rot);
+          drawCharacterSprite(ctx, boss.charKey, 0, 44, boss.facingRow, 0, 100, alpha, flash, sc, sc);
+          ctx.restore();
+          return;
+        }
+        drawShadow(boss.x, boss.y, boss.z, 34);
         const col = bCols >= 8
           ? (Math.floor(boss.animTimer) % bCols)
           : (boss.attackAnimTimer > 0 ? 3 : (1 + (Math.floor(boss.animTimer) % 2)));
         const sx = boss.attackAnimTimer > 0 ? 1.14 : (boss.hitFlash > 0 ? 1.1 : 1);
         const sy = boss.attackAnimTimer > 0 ? 0.90 : (boss.hitFlash > 0 ? 0.92 : 1);
-        drawCharacterSprite(ctx, boss.charKey, p.x, p.y + TILE_H * 0.6, boss.facingRow, col, 100, 1, boss.hitFlash > 0, sx, sy);
+        drawCharacterSprite(ctx, boss.charKey, p.x, p.y, boss.facingRow, col, 100, 1, boss.hitFlash > 0, sx, sy);
         ctx.save();
         ctx.fillStyle = '#fca5a5';
         ctx.font = '800 11px Cinzel';
         ctx.textAlign = 'center';
-        ctx.fillText(boss.name.toUpperCase(), p.x, p.y - 74);
+        ctx.fillText(boss.name.toUpperCase(), p.x, p.y - 96);
         ctx.restore();
       }
     });
   }
 
   // Player (Garfield)
-  drawList.push({
-    depth: player.x + player.y,
-    draw: () => {
-      drawShadow(player.x, player.y, player.z, 21);
-      const blink = player.invuln > 0 && Math.floor(nowSec * 16) % 2 === 0;
-      const active = getActiveSpriteAndFrame();
-      if (!blink) {
-        const slamLift = (active.state === 'slam' && active.frame <= 2) ? 6 : 0;
-        const idleBreath = (active.state === 'walk' && active.frame === 0 && Math.hypot(player.vx, player.vy) < 0.2)
-          ? Math.sin(nowSec * 4) * 0.03 : 0;
-        drawGarfieldSprite(
-          player.x, player.y, player.z + slamLift,
-          player.dirRow, active.frame, 1,
-          player.squashX * (1 - idleBreath),
-          player.squashY * (1 + idleBreath),
-          active.sheet
-        );
+  {
+    const pp = isoToScreen(player.x, player.y, player.z);
+    const gp = isoToScreen(player.x, player.y, Math.min(player.z, getSupportFloorZ(player.x, player.y, PLAYER_SUPPORT_RADIUS)));
+    sceneItems.push({
+      key: player.x + player.y,
+      minX: player.x - PLAYER_RADIUS, maxX: player.x + PLAYER_RADIUS,
+      minY: player.y - PLAYER_RADIUS, maxY: player.y + PLAYER_RADIUS,
+      minZ: player.z, maxZ: player.z + 48,
+      isTile: false, isDecal: false,
+      sMinX: pp.x - 44, sMaxX: pp.x + 44,
+      sMinY: pp.y - 82, sMaxY: Math.max(pp.y + 18, gp.y + 16),
+      draw: () => {
+        drawShadow(player.x, player.y, player.z, 21);
+        const blink = player.invuln > 0 && Math.floor(nowSec * 16) % 2 === 0;
+        const active = getActiveSpriteAndFrame();
+        if (!blink) {
+          const slamLift = (active.state === 'slam' && active.frame <= 2) ? 6 : 0;
+          const idleBreath = (active.state === 'walk' && active.frame === 0 && Math.hypot(player.vx, player.vy) < 0.2)
+            ? Math.sin(nowSec * 4) * 0.03 : 0;
+          drawGarfieldSprite(
+            player.x, player.y, player.z + slamLift,
+            player.dirRow, active.frame, 1,
+            player.squashX * (1 - idleBreath),
+            player.squashY * (1 + idleBreath),
+            active.sheet
+          );
+        }
+        if (active.state === 'swipe' && active.frame >= 3 && active.frame <= 5) {
+          const sp = isoToScreen(player.x, player.y, player.z + 22);
+          ctx.save();
+          ctx.translate(sp.x, sp.y);
+          ctx.rotate(player.clawAngle);
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 8;
+          ctx.beginPath();
+          ctx.arc(18, 0, 36, -0.95, 0.95);
+          ctx.stroke();
+          ctx.strokeStyle = '#fb923c';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(20, 0, 32, -0.8, 0.8);
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (levelUpTimer > 0) {
+          const lp = isoToScreen(player.x, player.y, player.z);
+          ctx.save();
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 4;
+          ctx.globalAlpha = Math.min(1, levelUpTimer);
+          ctx.beginPath();
+          ctx.ellipse(lp.x, lp.y, 42, 21, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
-      if (active.state === 'swipe' && active.frame >= 3 && active.frame <= 5) {
-        const p = isoToScreen(player.x, player.y, player.z + 22);
-        ctx.save();
-        ctx.translate(p.x, p.y + TILE_H * 0.5);
-        ctx.rotate(player.clawAngle);
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 8;
-        ctx.beginPath();
-        ctx.arc(18, 0, 36, -0.95, 0.95);
-        ctx.stroke();
-        ctx.strokeStyle = '#fb923c';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(20, 0, 32, -0.8, 0.8);
-        ctx.stroke();
-        ctx.restore();
-      }
-      if (levelUpTimer > 0) {
-        const p = isoToScreen(player.x, player.y, player.z);
-        ctx.save();
-        ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 4;
-        ctx.globalAlpha = Math.min(1, levelUpTimer);
-        ctx.beginPath();
-        ctx.ellipse(p.x, p.y + TILE_H * 0.5, 42, 21, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-  });
+    });
+  }
 
-  drawList.sort((a, b) => a.depth - b.depth);
-  drawList.forEach(item => item.draw());
+  sortIsoScene(sceneItems).forEach(item => item.draw());
+
+  Object.keys(currentRoom.doors).forEach(dir => drawDoorLabel(dir, currentRoom.cleared));
 
   // Projectiles, Particles & Floating Texts
   enemyProjectiles.forEach(pr => {
@@ -2056,8 +2714,20 @@ function toggleEventModelModal() {
 }
 
 function resizeCanvas() {
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
+  viewW = Math.max(240, window.innerWidth);
+  viewH = Math.max(240, window.innerHeight);
+  viewDpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(viewW * viewDpr);
+  canvas.height = Math.round(viewH * viewDpr);
+  canvas.style.width = `${viewW}px`;
+  canvas.style.height = `${viewH}px`;
+
+  const isFlex = document.body.classList.contains('posture-flex');
+  const effectiveH = isFlex ? viewH * 0.5 : viewH;
+  const minDim = Math.min(viewW, effectiveH);
+  viewScale = minDim < 420 ? 0.84 : (minDim < 620 ? 0.94 : 1.0);
+  viewportCenterX = viewW / 2;
+  viewportCenterY = isFlex ? viewH * 0.25 : viewH / 2;
 }
 
 function bindEvents() {
@@ -2099,8 +2769,10 @@ function bindEvents() {
       return;
     }
     const rect = canvas.getBoundingClientRect();
-    const sx = (e.clientX - rect.left) - canvas.width / 2 + camX;
-    const sy = (e.clientY - rect.top) - canvas.height / 2 + camY;
+    const lx = e.clientX - rect.left;
+    const ly = e.clientY - rect.top;
+    const sx = (lx - viewportCenterX) / viewScale + camX;
+    const sy = (ly - viewportCenterY) / viewScale + camY;
     const iso = screenToIso(sx, sy);
     if (Math.hypot(iso.x - player.x, iso.y - player.y) < 2.2) {
       doClawSwipe();
@@ -2155,7 +2827,8 @@ function bindEvents() {
 
   document.getElementById('mute-btn').addEventListener('click', () => {
     sfx.muted = !sfx.muted;
-    document.getElementById('mute-btn').textContent = sfx.muted ? '🔇 Muted' : '🔊 SFX';
+    const muteBtn = document.getElementById('mute-btn');
+    muteBtn.innerHTML = sfx.muted ? '🔇 <span class="btn-label">Muted</span>' : '🔊 <span class="btn-label">SFX</span>';
   });
 
   document.getElementById('btn-claw').addEventListener('click', doClawSwipe);

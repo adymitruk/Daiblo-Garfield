@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Garfield: Sanctuary of Lasagna — 1980–1998 Roguelite Edition</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#140b10" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Diablo Garfield" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
@@ -171,6 +179,17 @@
       border-color: #fb923c;
       color: #ffedd5;
       box-shadow: 0 0 14px rgba(249, 115, 22, 0.35);
+    }
+
+    .hud-btn.install-ready {
+      background: linear-gradient(180deg, #166534, #052e16);
+      border-color: #4ade80;
+      color: #dcfce7;
+      box-shadow: 0 0 14px rgba(74, 222, 128, 0.32);
+    }
+
+    .hidden {
+      display: none !important;
     }
 
     #minimap-wrap {
@@ -553,6 +572,23 @@
       border-color: #93c5fd;
     }
 
+    .primary-cta.install {
+      background: linear-gradient(180deg, #15803d, #052e16);
+      border-color: #86efac;
+      color: #f0fdf4;
+      box-shadow: 0 8px 24px rgba(34, 197, 94, 0.35);
+    }
+
+    .install-hint {
+      margin-top: 10px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(20, 83, 45, 0.32);
+      border: 1px solid rgba(74, 222, 128, 0.4);
+      font-size: 0.72rem;
+      color: #bbf7d0;
+    }
+
     .primary-cta:hover { filter: brightness(1.12); transform: translateY(-2px); }
     .pad-focus { outline: 3px solid #fde047 !important; box-shadow: 0 0 18px rgba(250, 204, 21, 0.65) !important; }
 
@@ -865,6 +901,7 @@
       right: 126px;
       bottom: 118px;
       font-size: 1.1rem;
+      overflow: visible;
     }
 
     .touch-cd {
@@ -877,16 +914,27 @@
       display: none;
       align-items: center;
       justify-content: center;
+      border-radius: 50%;
     }
 
     .touch-badge {
       position: absolute;
-      bottom: 3px;
-      right: 6px;
-      font-size: 0.65rem;
+      top: -4px;
+      right: -4px;
+      bottom: auto;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: #1a0b11;
+      border: 1.5px solid #fde047;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.6rem;
       font-weight: 900;
-      color: #fff;
-      text-shadow: 0 1px 3px #000;
+      color: #fde047;
+      text-shadow: 0 1px 2px #000;
     }
 
     body.mobile-mode .desktop-only-btn {
@@ -948,10 +996,177 @@
         bottom: calc(174px + env(safe-area-inset-bottom));
         gap: 6px;
       }
+      body.mobile-mode #toast-container {
+        top: auto;
+        bottom: calc(236px + env(safe-area-inset-bottom));
+      }
       body.mobile-mode #top-hud {
         top: max(6px, env(safe-area-inset-top));
         left: 8px;
         right: 8px;
+      }
+      body.mobile-mode #touch-joy-zone {
+        left: max(8px, env(safe-area-inset-left));
+        bottom: max(10px, env(safe-area-inset-bottom));
+        width: 142px;
+        height: 142px;
+      }
+      body.mobile-mode #touch-joy-base {
+        width: 110px;
+        height: 110px;
+      }
+      body.mobile-mode #touch-actions {
+        right: max(8px, env(safe-area-inset-right));
+        bottom: max(10px, env(safe-area-inset-bottom));
+        width: 164px;
+        height: 158px;
+      }
+      .modal-card {
+        padding: 12px 13px;
+      }
+      .sprite-loader-grid {
+        gap: 6px;
+        margin: 6px 0;
+      }
+      .sprite-dropzone {
+        padding: 5px 6px;
+        gap: 3px;
+      }
+      .sprite-preview-canvas {
+        width: 40px;
+        height: 40px;
+      }
+      .controls-grid {
+        gap: 4px;
+        margin-bottom: 10px;
+      }
+      .ctrl-box {
+        padding: 4px 7px;
+        font-size: 0.66rem;
+      }
+      .cta-row {
+        gap: 7px;
+      }
+      .primary-cta {
+        padding: 9px 14px;
+        font-size: 0.84rem;
+      }
+    }
+
+    body.mobile-mode.posture-cover .btn-label {
+      display: none;
+    }
+
+    body.mobile-mode.posture-cover #top-buttons {
+      gap: 4px;
+    }
+
+    body.mobile-mode.posture-cover .hud-btn {
+      padding: 4px 5px;
+      font-size: 0.65rem;
+    }
+
+    body.mobile-mode.posture-cover #toast-container {
+      bottom: calc(226px + env(safe-area-inset-bottom));
+    }
+
+    body.mobile-mode.posture-cover .globe-wrap {
+      width: 44px;
+      height: 44px;
+    }
+
+    body.mobile-mode.posture-cover .globe-label {
+      font-size: 0.54rem;
+    }
+
+    body.mobile-mode.posture-cover .globe-sub {
+      font-size: 0.48rem;
+    }
+
+    body.mobile-mode.posture-cover #bottom-hud {
+      bottom: calc(172px + env(safe-area-inset-bottom));
+      gap: 5px;
+    }
+
+    body.mobile-mode.posture-unfolded #bottom-hud {
+      gap: 8px;
+    }
+
+    /* Foldable Flex / Tabletop Sanctuary Controller Deck (Bottom Half) */
+    #touch-flex-deck {
+      display: none;
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: 50dvh;
+      bottom: 0;
+      background: linear-gradient(180deg, rgba(22, 11, 16, 0.94), rgba(10, 5, 8, 0.98));
+      border-top: 2px solid var(--gold);
+      box-shadow: inset 0 12px 30px rgba(0, 0, 0, 0.75);
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    #touch-flex-deck-label {
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.62rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: var(--gold-dim);
+      text-transform: uppercase;
+    }
+
+    body.mobile-mode.posture-flex #touch-flex-deck {
+      display: block;
+    }
+
+    body.mobile-mode.posture-flex #touch-joy-zone {
+      left: max(14px, env(safe-area-inset-left));
+      bottom: max(28px, 14dvh);
+    }
+
+    body.mobile-mode.posture-flex #touch-actions {
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(28px, 14dvh);
+    }
+
+    body.mobile-mode.posture-flex #bottom-hud {
+      bottom: max(36px, 16dvh);
+      gap: 8px;
+    }
+
+    body.mobile-mode.posture-dual-horizontal #bottom-hud {
+      left: 25%;
+      gap: 8px;
+    }
+
+    @media (max-height: 460px) {
+      body.mobile-mode #story-quote-bar {
+        display: none;
+      }
+      body.mobile-mode .gothic-panel {
+        max-width: 44vw;
+        padding: 4px 8px;
+      }
+      body.mobile-mode #minimap-canvas {
+        width: 86px;
+        height: 54px;
+      }
+      body.mobile-mode #bottom-hud {
+        bottom: max(6px, env(safe-area-inset-bottom));
+      }
+      body.mobile-mode #touch-joy-zone {
+        width: 138px;
+        height: 138px;
+        bottom: max(6px, env(safe-area-inset-bottom));
+      }
+      body.mobile-mode #touch-actions {
+        width: 162px;
+        height: 152px;
+        bottom: max(6px, env(safe-area-inset-bottom));
       }
     }
 
@@ -959,6 +1174,7 @@
       .controls-grid, #perk-choices-grid, #shop-upgrades-grid { grid-template-columns: 1fr; }
       .globe-wrap { width: 62px; height: 62px; }
       .skill-btn { width: 42px; height: 42px; font-size: 1.15rem; }
+      .modal-card { max-height: 92dvh; overflow-y: auto; }
     }
   </style>
 </head>
@@ -994,12 +1210,14 @@
           🍝 Slam
           <input id="slam-sprite-input" type="file" accept="image/*" style="display:none;" />
         </label>
-        <button id="hud-shop-btn" class="hud-btn" type="button" title="Visit Jon's Kitchen Upgrade Shop">🛒 Shop</button>
-        <button id="em-btn" class="hud-btn accent" type="button" title="Toggle Live Event Log (E)">📐 Events (<span id="em-btn-count">0</span>)</button>
-        <a id="emd-external-btn" class="hud-btn emd-ext" href="https://eventmodeling.ai/emd/?url=https%3A%2F%2Fraw.githubusercontent.com%2Fadymitruk%2FDaiblo-Garfield%2Fmain%2Fevent-model.emd.md" target="_blank" rel="noopener" title="Open the full 5-Workflow Event Model in eventmodeling.ai/emd">🌐 eventmodeling.ai/emd ↗</a>
-        <button id="gamepad-btn" class="hud-btn" type="button" title="Bluetooth / GameSir Controller status (click to toggle Standard / GameSir HID mapping)">🎮 Pad</button>
-        <button id="touch-toggle-btn" class="hud-btn" type="button" title="Toggle on-screen mobile virtual touch controls">📱 Touch</button>
-        <button id="mute-btn" class="hud-btn" type="button" title="Toggle Sound Effects">🔊 SFX</button>
+        <button id="hud-shop-btn" class="hud-btn" type="button" title="Visit Jon's Kitchen Upgrade Shop">🛒 <span class="btn-label">Shop</span></button>
+        <button id="em-btn" class="hud-btn accent" type="button" title="Toggle Live Event Log (E)">📐 <span class="btn-label">Events</span> (<span id="em-btn-count">0</span>)</button>
+        <a id="emd-external-btn" class="hud-btn emd-ext" href="https://eventmodeling.ai/emd/?url=https%3A%2F%2Fraw.githubusercontent.com%2Fadymitruk%2FDaiblo-Garfield%2Fmain%2Fevent-model.emd.md" target="_blank" rel="noopener" title="Open the full 5-Workflow Event Model in eventmodeling.ai/emd">🌐 <span class="btn-label">eventmodeling.ai/emd </span>↗</a>
+        <button id="gamepad-btn" class="hud-btn" type="button" title="Bluetooth / GameSir Controller status (click to toggle Standard / GameSir HID mapping)">🎮 <span class="btn-label">Pad</span></button>
+        <button id="touch-toggle-btn" class="hud-btn" type="button" title="Toggle on-screen mobile virtual touch controls">📱 <span class="btn-label">Touch</span></button>
+        <button id="flex-toggle-btn" class="hud-btn hidden" type="button" title="Toggle Foldable Flex Controller Deck">📐 <span class="btn-label">Flex</span></button>
+        <button id="install-btn" class="hud-btn install-ready hidden" type="button" title="Install Garfield: Sanctuary of Lasagna as an app">📲 <span class="btn-label">Install</span></button>
+        <button id="mute-btn" class="hud-btn" type="button" title="Toggle Sound Effects">🔊 <span class="btn-label">SFX</span></button>
       </div>
 
       <div style="display:flex; gap:8px; align-items:flex-start;">
@@ -1077,6 +1295,9 @@
   </div>
 
   <!-- MOBILE MULTI-TOUCH VIRTUAL CONTROLS -->
+  <div id="touch-flex-deck" aria-hidden="true">
+    <div id="touch-flex-deck-label" class="gothic">SANCTUARY CONTROLLER DECK</div>
+  </div>
   <div id="touch-controls" class="hidden">
     <div id="touch-joy-zone" aria-label="Movement Joystick">
       <div id="touch-joy-base">
@@ -1153,6 +1374,10 @@
       <div class="cta-row">
         <button id="start-btn" class="primary-cta gothic" type="button">ENTER THE CATACOMBS</button>
         <button id="title-shop-btn" class="primary-cta secondary gothic" type="button">🛒 JON'S UPGRADE SHOP</button>
+        <button id="install-title-btn" class="primary-cta install gothic hidden" type="button">📲 INSTALL APP</button>
+      </div>
+      <div id="android-install-hint" class="install-hint hidden">
+        📲 Android: Tap <strong>Install App</strong> above or open Chrome menu (<strong>⋮</strong>) → <strong>Install app</strong> / <strong>Add to Home screen</strong>.
       </div>
     </div>
   </div>
@@ -1291,11 +1516,11 @@
     </div>
   </div>
 
-  <script src="js/sprites.js?v=3"></script>
-  <script src="js/story-and-dungeons.js?v=2"></script>
-  <script src="js/event-store.js"></script>
-  <script src="js/gamepad.js"></script>
-  <script src="js/touch-controls.js"></script>
-  <script src="js/game.js?v=3"></script>
+  <script src="js/sprites.js?v=4"></script>
+  <script src="js/story-and-dungeons.js?v=3"></script>
+  <script src="js/event-store.js?v=2"></script>
+  <script src="js/gamepad.js?v=2"></script>
+  <script src="js/touch-controls.js?v=2"></script>
+  <script src="js/game.js?v=4"></script>
 </body>
 </html>

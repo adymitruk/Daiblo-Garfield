@@ -311,12 +311,14 @@ function makeDungeonBoss(levelIdx, dungeonIdx, roomMap) {
     lordMonday: { name: 'Lord Monday, Bane of All Naps', hp: 2900, speed: 2.25, dmg: 44, xp: 850, coins: 500, projIcon: '⏰', projColor: '#ef4444', slamLabel: 'ETERNAL MONDAY DOOM!' }
   };
   const b = bossDefs[lvl.bossKey] || bossDefs.lordMonday;
-  const fz = roomMap[9] && roomMap[9][10] === 1 ? 26 : 0;
+  const bx = 11.5;
+  const by = 11.5;
+  const fz = roomMap[Math.floor(by)] && roomMap[Math.floor(by)][Math.floor(bx)] === 1 ? 26 : 0;
 
   return {
     charKey: lvl.bossKey,
     name: b.name,
-    x: 11.5, y: 11.5, z: fz,
+    x: bx, y: by, z: fz, vz: 0,
     hp: b.hp, maxHp: b.hp,
     speed: b.speed,
     dmg: b.dmg,
@@ -329,11 +331,47 @@ function makeDungeonBoss(levelIdx, dungeonIdx, roomMap) {
     slamCd: 3.1,
     projCd: 2.0,
     hitFlash: 0,
-    active: false,
     facingRow: 0,
     animTimer: 0,
-    attackAnimTimer: 0
+    attackAnimTimer: 0,
+    active: false,
+    dying: false,
+    deathTimer: 0,
+    deathDuration: 1.15
   };
+}
+
+function findClearSpawnSpot(roomMap, sx, sy) {
+  const isClear = (x, y) => {
+    const tx = Math.floor(x);
+    const ty = Math.floor(y);
+    if (tx <= 1 || ty <= 1 || tx >= ROOM_SIZE - 2 || ty >= ROOM_SIZE - 2) return false;
+    const t = roomMap[ty][tx];
+    if (t === 4 || t === 2) return false;
+    // Also ensure center doesn't straddle an adjacent wall corner
+    const r = 0.28;
+    for (let cy = Math.floor(y - r); cy <= Math.floor(y + r); cy++) {
+      for (let cx = Math.floor(x - r); cx <= Math.floor(x + r); cx++) {
+        if (cx < 0 || cy < 0 || cx >= ROOM_SIZE || cy >= ROOM_SIZE) return false;
+        const adj = roomMap[cy][cx];
+        if (adj === 4 || adj === 2) return false;
+      }
+    }
+    return true;
+  };
+  if (isClear(sx, sy)) return [sx, sy];
+  const baseX = Math.floor(sx) + 0.5;
+  const baseY = Math.floor(sy) + 0.5;
+  for (let rad = 1; rad <= 5; rad++) {
+    for (let dy = -rad; dy <= rad; dy++) {
+      for (let dx = -rad; dx <= rad; dx++) {
+        const cx = baseX + dx;
+        const cy = baseY + dy;
+        if (isClear(cx, cy)) return [cx, cy];
+      }
+    }
+  }
+  return [9.5, 9.5];
 }
 
 const ROOM_TEMPLATES = [
@@ -486,14 +524,16 @@ function generateMultiRoomDungeon(levelIdx, dungeonIdx) {
       : (3 + levelIdx + (dungeonIdx >= 3 ? 1 : 0));
 
     for (let i = 0; i < Math.min(count, spawnSpots.length); i++) {
-      const [sx, sy] = spawnSpots[i];
+      const [rawX, rawY] = spawnSpots[i];
+      const [sx, sy] = findClearSpawnSpot(map, rawX, rawY);
       const eType = enemyPoolByLevel[(levelIdx + dungeonIdx + rIdx + i) % enemyPoolByLevel.length];
       enemies.push(makeDungeonEnemy(eType, sx, sy, levelIdx, dungeonIdx, rIdx, map));
     }
 
     // Mini-boss spawn in Room 2 or Room 3 when configured
     if (dMeta.miniBoss && rIdx === 2) {
-      enemies.push(makeDungeonEnemy(dMeta.miniBoss.charKey, 9.5, 13.5, levelIdx, dungeonIdx, rIdx, map));
+      const [mbx, mby] = findClearSpawnSpot(map, 9.5, 13.5);
+      enemies.push(makeDungeonEnemy(dMeta.miniBoss.charKey, mbx, mby, levelIdx, dungeonIdx, rIdx, map));
     }
 
     const boss = (dMeta.isLevelBoss && rIdx === 3) ? makeDungeonBoss(levelIdx, dungeonIdx, map) : null;

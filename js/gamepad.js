@@ -162,11 +162,13 @@ const GamepadController = {
     if (gp) {
       const layout = this.resolveLayout(gp);
       btnEl.classList.add('gamepad-on');
-      btnEl.textContent = layout === 'hid' ? '🎮 GameSir HID' : '🎮 Pad Ready';
+      btnEl.innerHTML = layout === 'hid'
+        ? '🎮 <span class="btn-label">GameSir HID</span>'
+        : '🎮 <span class="btn-label">Pad Ready</span>';
       btnEl.title = `${gp.id} (${layout.toUpperCase()}) — Click to toggle Standard / GameSir HID mapping`;
     } else {
       btnEl.classList.remove('gamepad-on');
-      btnEl.textContent = '🎮 Pad';
+      btnEl.innerHTML = '🎮 <span class="btn-label">Pad</span>';
       btnEl.title = 'Bluetooth / GameSir Controller status (click to toggle Standard / GameSir HID mapping)';
     }
   },
